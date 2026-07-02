@@ -8,9 +8,10 @@ import { AccessPayload } from '../utils/jwt';
 
 export async function authenticate(req: Request, res: Response, next: NextFunction) {
   try {
+    // Uniquement via l'en-tête Authorization : jamais en query string (fuite dans les logs
+    // proxy/serveur et l'historique navigateur). Les téléchargements passent par axios (blob) avec l'en-tête.
     const header = req.headers.authorization;
-    const queryToken = typeof req.query.token === 'string' ? req.query.token : undefined;
-    const token = header?.startsWith('Bearer ') ? header.slice(7) : queryToken;
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
     if (!token) return sendError(res, 401, 'AUTH_003', 'Token manquant');
 
     let decoded: AccessPayload;
@@ -23,6 +24,9 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 
     const user = await basePrisma.user.findUnique({ where: { id: decoded.userId } });
     if (!user || !user.isActive) return sendError(res, 403, 'AUTH_004');
+    // Révocation : un access token dont la version ne correspond plus est rejeté (déconnexion,
+    // désactivation…). Tokens émis avant la fonctionnalité : pas de version → traités comme 0.
+    if ((decoded.tokenVersion ?? 0) !== user.tokenVersion) return sendError(res, 401, 'AUTH_002');
 
     req.user = { id: user.id, isSuperAdmin: user.isSuperAdmin };
 

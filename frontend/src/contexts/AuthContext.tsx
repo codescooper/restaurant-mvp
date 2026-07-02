@@ -132,6 +132,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = () => {
+    // Révocation côté serveur (invalide les tokens en circulation). Best-effort : on n'empêche
+    // jamais la déconnexion locale, même hors-ligne. Émis avant d'effacer le token (l'intercepteur
+    // le lit dans localStorage pour authentifier l'appel).
+    void authApi.logout().catch(() => { /* déconnexion locale garantie même sans réseau */ });
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('activeRestaurantId');

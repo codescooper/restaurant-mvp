@@ -11,9 +11,18 @@ import bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
+const DEFAULT_SUPERADMIN_PASSWORD = 'superadmin123';
+
 async function main() {
   const email = (process.env.SUPERADMIN_EMAIL ?? 'superadmin@plateforme.local').toLowerCase().trim();
-  const password = process.env.SUPERADMIN_PASSWORD ?? 'superadmin123';
+  const password = process.env.SUPERADMIN_PASSWORD ?? DEFAULT_SUPERADMIN_PASSWORD;
+  // En production, refuser le mot de passe par défaut : un compte plateforme à mot de passe
+  // public serait une porte ouverte. Définir SUPERADMIN_PASSWORD dans l'environnement.
+  if (process.env.NODE_ENV === 'production' && password === DEFAULT_SUPERADMIN_PASSWORD) {
+    throw new Error(
+      'SUPERADMIN_PASSWORD doit être défini en production (le mot de passe par défaut est refusé).'
+    );
+  }
   const passwordHash = await bcrypt.hash(password, 10);
 
   const user = await prisma.user.upsert({

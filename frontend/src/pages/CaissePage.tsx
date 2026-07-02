@@ -103,10 +103,10 @@ const MODAL = 'bg-neutral-950 border border-neutral-800 ring-1 ring-white/10 rou
 const BTN_GOLD = 'bg-gold-400 hover:bg-gold-300 text-black font-bold transition disabled:opacity-40 disabled:cursor-not-allowed';
 
 export default function CaissePage() {
-  const { currentUser, currentRole, branding } = useAuth();
+  const { currentUser, currentRole, branding, activeRestaurantId } = useAuth();
   const clock = useClock();
   const navigate = useNavigate();
-  const { online, queuedCount } = useOfflineSync();
+  const { online, queuedCount } = useOfflineSync(activeRestaurantId);
 
   const [searchParams] = useSearchParams();
   const tableId = searchParams.get('table') ? Number(searchParams.get('table')) : null;
@@ -362,17 +362,18 @@ export default function CaissePage() {
   };
 
   useEffect(() => {
+    if (activeRestaurantId == null) return;
     dishApi
       .menu()
       .then((d) => {
         setDishes(d);
-        void cacheMenu(d);
+        void cacheMenu(activeRestaurantId, d);
       })
       .catch(async () => {
-        setDishes(await getCachedMenu());
+        setDishes(await getCachedMenu(activeRestaurantId));
       });
     promotionApi.activeHappyHour().then(setHappyHour).catch(() => setHappyHour(null));
-  }, []);
+  }, [activeRestaurantId]);
 
   const filtered = dishes.filter(
     (d) =>
@@ -616,7 +617,7 @@ export default function CaissePage() {
         setReceipt({ ...snapshot, orderNumber: res.orderNumber, offline: false, paymentLines: resolvedPaymentLines });
         if (payNow) loadSession(); // rafraîchit le total théorique en caisse
       } else {
-        await queueOrder(payload);
+        await queueOrder(activeRestaurantId!, payload);
         setReceipt({ ...snapshot, orderNumber: 'En attente (hors-ligne)', offline: true });
       }
     } catch (err) {
@@ -628,7 +629,7 @@ export default function CaissePage() {
       }
       // Sinon (panne réseau) : repli hors-ligne.
       try {
-        await queueOrder(payload);
+        await queueOrder(activeRestaurantId!, payload);
         setReceipt({ ...snapshot, orderNumber: 'En attente (hors-ligne)', offline: true });
       } catch {
         setError(getApiError(err));

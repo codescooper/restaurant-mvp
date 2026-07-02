@@ -97,6 +97,8 @@ export const authApi = {
     }),
   switchRestaurant: (restaurantId: number) =>
     api.post('/auth/switch-restaurant', { restaurantId }).then((r) => r.data.data as AuthResponse),
+  // Déconnexion serveur : invalide les tokens en circulation (incrémente la version de token).
+  logout: () => api.post('/auth/logout').then((r) => r.data.data as { loggedOut: boolean }),
 };
 
 export const signupApi = {

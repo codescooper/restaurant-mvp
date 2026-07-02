@@ -100,6 +100,10 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at")
   lastLogin    DateTime? @map("last_login")
 
+  // Génération de tokens : incrémentée à la déconnexion (et sur désactivation/reset).
+  // Les access/refresh tokens portent cette version ; un mismatch = token révoqué.
+  tokenVersion Int       @default(0) @map("token_version")
+
   // Restaurant "principal" historique (nullable, info ; le contexte vient des memberships).
   restaurantId Int?         @map("restaurant_id")
   restaurant   Restaurant?  @relation(fields: [restaurantId], references: [id])
