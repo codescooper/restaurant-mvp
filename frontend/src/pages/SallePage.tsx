@@ -130,6 +130,12 @@ export default function SallePage() {
     cashGiven?: number;
     time: string;
     paymentLines?: { label: string; amount: number }[];
+    // Détail de toutes les commandes réglées de la table (lignes du reçu).
+    orders?: {
+      orderNumber: string;
+      finalTotal: number;
+      items: { dishName: string; variantName: string | null; quantity: number; subtotal: number; isOffered: boolean }[];
+    }[];
   } | null>(null);
 
   const [reservations, setReservations] = useState<Reservation[]>([]);
@@ -226,6 +232,19 @@ export default function SallePage() {
     setBusy(true);
     try {
       await tableApi.billRequest(table.id, !table.billRequested);
+      load();
+    } catch (e) {
+      setError(getApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeTableStatus = async (table: RestaurantTable, status: 'libre' | 'occupée') => {
+    setBusy(true);
+    setError('');
+    try {
+      await tableApi.setStatus(table.id, status);
       load();
     } catch (e) {
       setError(getApiError(e));
@@ -467,6 +486,7 @@ export default function SallePage() {
         paymentMethod: res.paymentMethod,
         cashGiven: given,
         time: new Date().toISOString(),
+        orders: res.orders,
         paymentLines:
           paymentMethod === 'mixte'
             ? mixteState.payments.map((p) => ({
@@ -733,6 +753,26 @@ export default function SallePage() {
                   className="w-full flex items-center justify-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 border border-neutral-700 py-2.5 rounded-xl font-semibold transition"
                 >
                   <CalendarDays className="w-5 h-5" /> Réserver cette table
+                </button>
+              )}
+              {/* État manuel : occuper une table libre (clients installés sans commande). */}
+              {canOrder && selected.status === 'libre' && (
+                <button
+                  onClick={() => changeTableStatus(selected, 'occupée')}
+                  disabled={busy}
+                  className="w-full flex items-center justify-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 border border-neutral-700 py-2.5 rounded-xl font-semibold transition disabled:opacity-50"
+                >
+                  <Users className="w-5 h-5" /> Marquer occupée
+                </button>
+              )}
+              {/* État manuel : libérer une table — possible uniquement si tout est encaissé. */}
+              {canOrder && selected.status !== 'libre' && selected.status !== 'réservée' && !selected.hasUnpaid && (
+                <button
+                  onClick={() => changeTableStatus(selected, 'libre')}
+                  disabled={busy}
+                  className="w-full flex items-center justify-center gap-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 py-2.5 rounded-xl font-semibold transition disabled:opacity-50"
+                >
+                  <CheckCircle className="w-5 h-5" /> Libérer la table
                 </button>
               )}
             </div>
@@ -1055,8 +1095,10 @@ export default function SallePage() {
       )}
 
       {/* Reçu d'encaissement (handoff caisse → serveur assigné) */}
+      {/* PAS de no-print sur l'overlay : display:none tuerait aussi la .print-area qu'il contient
+          (visibility ne peut pas ressusciter un sous-arbre en display:none) → reçu imprimé vide. */}
       {settleReceipt && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 no-print">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-neutral-950 border border-neutral-800 ring-1 ring-white/10 rounded-2xl shadow-2xl shadow-black/60 w-full max-w-sm p-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center gap-2 mb-3 text-emerald-400">
               <CheckCircle className="w-6 h-6" />
@@ -1077,6 +1119,27 @@ export default function SallePage() {
                 <p className="text-center text-gray-600 mb-0.5">Serveur : {settleReceipt.serverName}</p>
               )}
               <p className="text-center text-gray-500 mb-3">{formatDateTime(settleReceipt.time)}</p>
+              {/* Détail de toutes les commandes de la table (une section par commande). */}
+              {settleReceipt.orders && settleReceipt.orders.length > 0 && (
+                <div className="border-t py-2 space-y-2">
+                  {settleReceipt.orders.map((o) => (
+                    <div key={o.orderNumber}>
+                      {settleReceipt.orders!.length > 1 && (
+                        <p className="text-gray-500 font-medium">Commande {o.orderNumber}</p>
+                      )}
+                      {o.items.map((it, i) => (
+                        <div key={i} className="flex justify-between">
+                          <span>
+                            {it.quantity} × {it.dishName}
+                            {it.variantName ? ` (${it.variantName})` : ''}
+                          </span>
+                          <span>{it.isOffered ? 'Offert' : formatFCFA(it.subtotal)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="border-t border-b py-2 space-y-1">
                 <div className="flex justify-between">
                   <span>Commandes réglées</span>

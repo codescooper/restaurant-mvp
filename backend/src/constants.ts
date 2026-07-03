@@ -213,6 +213,7 @@ export const AUDIT_ACTIONS = [
   'depense_creation',
   'depense_modification',
   'depense_suppression',
+  'table_statut_manuel',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

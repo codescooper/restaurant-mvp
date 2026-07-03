@@ -528,3 +528,68 @@ export async function getProductReport(startInput: Date, endInput: Date): Promis
     topByQuantity,
   };
 }
+
+export interface OrderExportRow {
+  orderNumber: string;
+  createdAt: Date;
+  tableName: string | null;
+  channel: string;
+  status: string;
+  isPaid: boolean;
+  paymentMethod: string | null;
+  customerName: string | null;
+  itemsSummary: string;
+  total: number;
+  discount: number;
+  finalTotal: number;
+  tipAmount: number;
+}
+
+export interface OrdersExport {
+  restaurantName: string;
+  start: Date;
+  end: Date;
+  rows: OrderExportRow[];
+  totalFinal: number;
+}
+
+// Export au niveau commande sur une plage de dates (y compris commandes anciennes).
+// Scopé au restaurant courant par l'extension Prisma. Inclut les annulées (colonne statut)
+// pour un journal fidèle ; le total ne compte que les commandes payées non annulées.
+export async function getOrdersExport(startInput: Date, endInput: Date): Promise<OrdersExport> {
+  const start = startOfDay(startInput);
+  const end = endOfDay(endInput);
+
+  const [restaurantName, orders] = await Promise.all([
+    getRestaurantName(),
+    prisma.order.findMany({
+      where: { createdAt: { gte: start, lte: end } },
+      include: { items: true, table: { select: { name: true } } },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
+
+  const rows: OrderExportRow[] = orders.map((o) => ({
+    orderNumber: o.orderNumber,
+    createdAt: o.createdAt,
+    tableName: o.table?.name ?? null,
+    channel: o.channel,
+    status: o.status,
+    isPaid: o.isPaid,
+    paymentMethod: o.paymentMethod,
+    customerName: o.customerName,
+    itemsSummary: o.items
+      .map((it) => `${it.quantity}× ${it.dishName}${it.variantName ? ` (${it.variantName})` : ''}`)
+      .join(' ; '),
+    total: o.total,
+    discount: o.discountAmount + (o.discountPercent > 0 ? Math.round((o.total * o.discountPercent) / 100) : 0),
+    finalTotal: o.finalTotal,
+    tipAmount: o.tipAmount,
+  }));
+
+  const totalFinal = orders
+    .filter((o) => o.isPaid && o.status !== 'annulée')
+    .reduce((s, o) => s + o.finalTotal, 0);
+
+  return { restaurantName, start, end, rows, totalFinal };
+}

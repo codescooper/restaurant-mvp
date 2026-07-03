@@ -1307,7 +1307,8 @@ export default function CaissePage() {
                 </button>
               </div>
               <p className="text-sm text-neutral-400 mb-3">Choisir une déclinaison :</p>
-              <div className="space-y-2">
+              {/* Défilable : un plat peut avoir beaucoup de variantes → on borne la hauteur. */}
+              <div className="space-y-2 max-h-[60vh] overflow-y-auto -mr-2 pr-2 overscroll-contain">
                 {variantPick.variants!.map((v) => (
                   <button
                     key={v.id}

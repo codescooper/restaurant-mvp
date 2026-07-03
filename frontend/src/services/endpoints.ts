@@ -231,10 +231,18 @@ export const tableApi = {
             tip: number;
             change: number;
             paymentMethod: string;
+            // Détail des commandes réglées (toutes les commandes de la table) pour le reçu.
+            orders: {
+              orderNumber: string;
+              finalTotal: number;
+              items: { dishName: string; variantName: string | null; quantity: number; subtotal: number; isOffered: boolean }[];
+            }[];
           }
       ),
   billRequest: (id: number, requested: boolean) =>
     api.patch(`/tables/${id}/bill-request`, { requested }).then((r) => r.data.data),
+  setStatus: (id: number, status: 'libre' | 'occupée') =>
+    api.patch(`/tables/${id}/status`, { status }).then((r) => r.data.data as { tableId: number; status: string }),
   merge: (id: number, targetTableId: number) =>
     api.post(`/tables/${id}/merge`, { targetTableId }).then((r) => r.data.data),
   reservations: () => api.get('/tables/reservations').then((r) => r.data.data as Reservation[]),
@@ -400,6 +408,11 @@ export const statsApi = {
   downloadReport: (kind: 'report' | 'product-report', start: string, end: string, format: 'pdf' | 'csv') =>
     api
       .get(`/stats/${kind}`, { params: { start, end, format }, responseType: 'blob' })
+      .then((r) => r.data as Blob),
+  // Journal des commandes (une ligne par commande) sur une plage de dates, anciennes incluses.
+  downloadOrders: (start: string, end: string, format: 'pdf' | 'csv') =>
+    api
+      .get('/stats/orders', { params: { start, end, format }, responseType: 'blob' })
       .then((r) => r.data as Blob),
 };
 

@@ -69,6 +69,7 @@ export async function listTablesWithStatus() {
     const reservation = resByTable.get(t.id) ?? null;
     let status: TableStatus;
     if (orders.length) status = t.billRequested ? 'addition_demandée' : 'occupée';
+    else if (t.manuallyOccupied) status = 'occupée'; // occupation posée à la main (sans commande)
     else if (reservation) status = 'réservée';
     else status = 'libre';
     const total = orders.reduce((s, o) => s + o.finalTotal, 0);
@@ -179,6 +180,8 @@ export async function settleTable(
 
   const unpaid = await prisma.order.findMany({
     where: { tableId: id, isPaid: false, status: { not: 'annulée' } },
+    include: { items: true },
+    orderBy: { createdAt: 'asc' },
   });
   if (!unpaid.length) throw new AppError(400, 'ORDER_001', 'Aucune commande à régler pour cette table');
 
@@ -268,7 +271,58 @@ export async function settleTable(
   });
   emitStatsUpdated({ settledTable: table.name, total });
   emitToRole('caissier', 'table_settled', { tableId: id, tableName: table.name, total });
-  return { tableId: id, paidCount: unpaid.length, total, depositApplied, due, tip: tipAmount, change, paymentMethod: pay.summaryMethod };
+  // Détail des commandes réglées pour le reçu (toutes les commandes de la table, avec leurs lignes).
+  const orders = unpaid.map((o) => ({
+    orderNumber: o.orderNumber,
+    finalTotal: o.finalTotal,
+    items: o.items.map((i) => ({
+      dishName: i.dishName,
+      variantName: i.variantName,
+      quantity: i.quantity,
+      subtotal: i.subtotal,
+      isOffered: i.isOffered,
+    })),
+  }));
+  return { tableId: id, paidCount: unpaid.length, total, depositApplied, due, tip: tipAmount, change, paymentMethod: pay.summaryMethod, orders };
+}
+
+// Changement d'état manuel d'une table (demande cliente) :
+// - 'occupée' : clients installés sans commande → flag manuel (le statut dérivé des commandes prime).
+// - 'libre'   : autorisé UNIQUEMENT si tout est encaissé (aucune commande impayée). Les commandes
+//   payées encore « en cours de vie » (non servies) sont clôturées en 'servie' pour libérer la table.
+export async function setTableStatus(id: number, status: 'libre' | 'occupée', userId?: number) {
+  const table = await prisma.table.findUnique({ where: { id } });
+  if (!table) throw new AppError(404, 'VALIDATION_001', 'Table introuvable');
+
+  if (status === 'occupée') {
+    await prisma.table.update({ where: { id }, data: { manuallyOccupied: true } });
+  } else {
+    // Garde : impossible de libérer une table avec des commandes non encaissées.
+    const unpaid = await prisma.order.findFirst({
+      where: { tableId: id, isPaid: false, status: { not: 'annulée' } },
+    });
+    if (unpaid) {
+      throw new AppError(409, 'TABLE_001', 'Impossible de libérer : commandes non encaissées sur cette table');
+    }
+    await prisma.$transaction([
+      // Clôt les commandes payées qui occupent encore la table (fast-forward → servie).
+      prisma.order.updateMany({
+        where: { tableId: id, isPaid: true, status: { notIn: ['annulée', 'servie'] } },
+        data: { status: 'servie', servedAt: new Date() },
+      }),
+      prisma.table.update({ where: { id }, data: { manuallyOccupied: false, billRequested: false } }),
+    ]);
+  }
+
+  await logAudit({
+    userId,
+    action: 'table_statut_manuel',
+    entityType: 'table',
+    entityId: id,
+    details: { tableName: table.name, status },
+  });
+  emitToRestaurant('table_status_changed', { tableId: id });
+  return { tableId: id, status };
 }
 
 // Le serveur signale (ou annule) une demande d'addition ; la caisse est notifiée en temps réel.

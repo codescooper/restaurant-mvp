@@ -6,6 +6,7 @@ import {
   updateTableSchema,
   payOrderSchema,
   billRequestSchema,
+  setTableStatusSchema,
   mergeTableSchema,
   createReservationSchema,
   updateReservationSchema,
@@ -17,6 +18,7 @@ import {
   deleteTableController,
   settleTableController,
   billRequestController,
+  setTableStatusController,
   mergeTableController,
   createReservationController,
   listReservationsController,
@@ -45,6 +47,8 @@ router.get('/', requireRole(...SERVICE), listTablesController);
 
 // Demande d'addition (serveur), fusion (caisse), règlement (caisse)
 router.patch('/:id/bill-request', requireRole(...SERVICE), validate(billRequestSchema), billRequestController);
+// Changement d'état manuel (occupée/libre) : libération gardée côté service si commandes non encaissées.
+router.patch('/:id/status', requireRole(...SERVICE), validate(setTableStatusSchema), setTableStatusController);
 router.post('/:id/merge', requireRole(...CAISSE), validate(mergeTableSchema), mergeTableController);
 router.post('/:id/settle', requireRole(...CAISSE), validate(payOrderSchema), settleTableController);
 

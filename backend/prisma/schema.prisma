@@ -470,6 +470,9 @@ model Table {
   name          String   @db.VarChar(50)
   capacity      Int      @default(4)
   billRequested Boolean  @default(false) @map("bill_requested")
+  // Occupation posée à la main (clients installés sans commande) : le statut dérivé des commandes
+  // prime toujours ; ce flag ne joue que si la table n'a aucune commande active.
+  manuallyOccupied Boolean @default(false) @map("manually_occupied")
   createdAt     DateTime @default(now()) @map("created_at")
   restaurantId  Int?     @map("restaurant_id")
 

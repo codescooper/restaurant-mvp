@@ -10,6 +10,8 @@ import {
   streamFinancialReportPdf,
   productReportToCsv,
   streamProductReportPdf,
+  ordersExportToCsv,
+  streamOrdersExportPdf,
 } from '../utils/export';
 
 export const dashboardController = asyncHandler(async (req, res) => {
@@ -84,4 +86,17 @@ export const productReportController = asyncHandler(async (req, res) => {
     return res.send('﻿' + productReportToCsv(report));
   }
   return streamProductReportPdf(res, report);
+});
+
+// Journal des commandes (une ligne par commande) sur une plage de dates — y compris anciennes.
+export const ordersExportController = asyncHandler(async (req, res) => {
+  const { start, end, format } = parseRange(req);
+  const data = await statsService.getOrdersExport(start, end);
+
+  if (format === 'csv') {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="commandes.csv"');
+    return res.send('﻿' + ordersExportToCsv(data));
+  }
+  return streamOrdersExportPdf(res, data);
 });

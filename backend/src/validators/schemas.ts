@@ -356,6 +356,10 @@ export const billRequestSchema = z.object({
   requested: z.boolean(),
 });
 
+export const setTableStatusSchema = z.object({
+  status: z.enum(['libre', 'occupée']),
+});
+
 export const mergeTableSchema = z.object({
   targetTableId: z.number().int().positive(),
 });
