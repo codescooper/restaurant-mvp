@@ -381,7 +381,21 @@ export default function AdminPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 mb-4 sticky top-16 bg-neutral-900 py-2 z-30">
+      {/* Mobile : menu déroulant compact (une seule ligne). Une barre de 14 onglets en flex-wrap
+          sticky s'enroulait sur plusieurs lignes et obstruait l'écran quand on manipulait. */}
+      <div className="sm:hidden mb-4 sticky top-16 bg-neutral-900 py-2 z-30">
+        <select
+          value={tab}
+          onChange={(e) => setTab(e.target.value as Tab)}
+          className="w-full bg-neutral-950 border border-neutral-700 text-neutral-100 rounded-lg px-3 py-2.5 font-medium focus:outline-none focus:border-gold-400/60"
+        >
+          {TABS.map((t) => (
+            <option key={t.id} value={t.id}>{t.label}</option>
+          ))}
+        </select>
+      </div>
+      {/* Tablette / desktop : barre d'onglets. */}
+      <div className="hidden sm:flex flex-wrap gap-2 mb-4 sticky top-16 bg-neutral-900 py-2 z-30">
         {TABS.map((t) => (
           <button
             key={t.id}
