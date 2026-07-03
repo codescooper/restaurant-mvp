@@ -292,15 +292,16 @@ export interface MemberRow {
   displayName: string | null;
   role: Role;
   isActive: boolean;
+  readOnly: boolean;
   lastLogin: string | null;
   createdAt: string;
 }
 
 export const userApi = {
   list: () => api.get('/users').then((r) => r.data.data as MemberRow[]),
-  create: (data: { email: string; password: string; role: Role; displayName?: string }) =>
+  create: (data: { email: string; password: string; role: Role; displayName?: string; readOnly?: boolean }) =>
     api.post('/users', data).then((r) => r.data.data as MemberRow),
-  update: (membershipId: number, data: { role?: Role; password?: string; displayName?: string }) =>
+  update: (membershipId: number, data: { role?: Role; password?: string; displayName?: string; readOnly?: boolean }) =>
     api.put(`/users/${membershipId}`, data).then((r) => r.data.data as MemberRow),
   toggle: (membershipId: number) => api.patch(`/users/${membershipId}/toggle-active`).then((r) => r.data.data as MemberRow),
   remove: (membershipId: number) => api.delete(`/users/${membershipId}`).then((r) => r.data.data),

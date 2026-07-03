@@ -191,7 +191,7 @@ export default function AdminPage() {
     setVariants([]);
     if (t === 'stock') setForm({ name: '', quantity: 0, unit: 'kg', unitCost: 0, alertThreshold: 10 });
     if (t === 'menu') setForm({ name: '', description: '', price: 0, priceType: 'fixe', priceMin: 0, priceMax: 0, category: 'Plat', isActive: true, imageUrl: '' });
-    if (t === 'users') setForm({ email: '', displayName: '', password: '', role: 'caissier' });
+    if (t === 'users') setForm({ email: '', displayName: '', password: '', role: 'caissier', readOnly: false });
   };
 
   const openEdit = (t: CrudTab, item: StockItem | Dish | MemberRow) => {
@@ -215,7 +215,7 @@ export default function AdminPage() {
     }
     if (t === 'users') {
       const u = item as MemberRow;
-      setForm({ email: u.email, displayName: u.displayName ?? '', password: '', role: u.role });
+      setForm({ email: u.email, displayName: u.displayName ?? '', password: '', role: u.role, readOnly: u.readOnly });
     }
   };
 
@@ -269,9 +269,10 @@ export default function AdminPage() {
       } else if (modal === 'users') {
         if (editing) {
           const u = editing as MemberRow;
-          const payload: { role?: Role; password?: string; displayName?: string } = {
+          const payload: { role?: Role; password?: string; displayName?: string; readOnly?: boolean } = {
             role: form.role as Role,
             displayName: form.displayName ? String(form.displayName) : undefined,
+            readOnly: Boolean(form.readOnly),
           };
           if (form.password) payload.password = String(form.password);
           await userApi.update(u.membershipId, payload);
@@ -281,6 +282,7 @@ export default function AdminPage() {
             password: String(form.password),
             role: form.role as Role,
             displayName: form.displayName ? String(form.displayName) : undefined,
+            readOnly: Boolean(form.readOnly),
           });
         }
         await loadUsers();
@@ -597,6 +599,9 @@ export default function AdminPage() {
                     <td className="p-3 text-neutral-400">{u.email}</td>
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded-full text-xs capitalize ${ROLE_BADGE[u.role] ?? 'bg-neutral-800'}`}>{u.role}</span>
+                      {u.readOnly && (
+                        <span className="ml-1 px-2 py-0.5 rounded-full text-xs bg-sky-500/15 text-sky-300 inline-flex items-center gap-1"><Eye className="w-3 h-3" /> Lecture</span>
+                      )}
                     </td>
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded-full text-xs ${u.isActive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-neutral-800 text-neutral-300'}`}>
@@ -1195,6 +1200,21 @@ export default function AdminPage() {
                     <option value="serveur">Serveur</option>
                   </select>
                 </Field>
+                {/* Lecture seule : le membre consulte mais ne peut rien modifier. Non applicable au propriétaire. */}
+                {form.role !== 'propriétaire' && (
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={Boolean(form.readOnly)}
+                      onChange={(e) => setForm({ ...form, readOnly: e.target.checked })}
+                    />
+                    <span className="text-sm text-neutral-200">
+                      Accès en <b>lecture seule</b>
+                      <span className="block text-xs text-neutral-400">Consultation des écrans et rapports uniquement — aucune action de modification.</span>
+                    </span>
+                  </label>
+                )}
                 {!editing && <p className="text-xs text-neutral-400">Le mot de passe sera hashé.</p>}
               </div>
             )}

@@ -7,8 +7,8 @@ export const listUsersController = asyncHandler(async (_req, res) => {
 });
 
 export const createUserController = asyncHandler(async (req, res) => {
-  const { email, password, role, displayName } = req.body;
-  sendSuccess(res, await userService.createUser({ email, password, role, displayName }), 201);
+  const { email, password, role, displayName, readOnly } = req.body;
+  sendSuccess(res, await userService.createUser({ email, password, role, displayName, readOnly }), 201);
 });
 
 export const updateUserController = asyncHandler(async (req, res) => {

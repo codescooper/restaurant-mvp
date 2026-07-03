@@ -8,6 +8,8 @@ interface AuthContextType {
   memberships: MembershipView[];
   activeRestaurantId: number | null;
   currentRole: Role | null;
+  // Accès en lecture seule sur le restaurant actif (le backend refuse déjà toute écriture).
+  isReadOnly: boolean;
   currentRestaurant: CurrentRestaurant | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<{ autoSelected: boolean; role: Role | null; isSuperAdmin: boolean }>;
@@ -154,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         memberships,
         activeRestaurantId,
         currentRole,
+        isReadOnly: memberships.find((m) => m.restaurantId === activeRestaurantId)?.readOnly ?? false,
         currentRestaurant,
         loading,
         login,

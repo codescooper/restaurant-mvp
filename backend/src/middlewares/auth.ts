@@ -41,7 +41,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       });
       if (!membership) return sendError(res, 403, 'AUTH_005');
       req.restaurantId = decoded.restaurantId;
-      req.membership = { restaurantId: decoded.restaurantId, role: membership.role };
+      req.membership = { restaurantId: decoded.restaurantId, role: membership.role, readOnly: membership.readOnly };
     }
     return next();
   } catch {
@@ -61,6 +61,18 @@ export function requireRole(...roles: Role[]) {
 // Réservé au super-admin plateforme.
 export function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.user?.isSuperAdmin) return sendError(res, 403, 'AUTH_005');
+  return next();
+}
+
+// Accès en lecture seule : refuse toute méthode d'écriture (POST/PUT/PATCH/DELETE).
+// À monter sur les routeurs métier tenant, APRÈS authenticate. Les GET/HEAD passent.
+// C'est la garde qui a les vraies dents : peu importe ce que fait le frontend, un membre
+// en lecture seule ne peut rien muter côté serveur.
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+export function blockWriteIfReadOnly(req: Request, res: Response, next: NextFunction) {
+  if (req.membership?.readOnly && !READ_METHODS.has(req.method)) {
+    return sendError(res, 403, 'AUTH_009', 'Accès en lecture seule : action non autorisée');
+  }
   return next();
 }
 

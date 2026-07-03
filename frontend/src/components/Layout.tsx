@@ -1,6 +1,7 @@
 import { ReactNode, useMemo } from 'react';
 import { Navigation } from './Navigation';
 import { SimulationBanner } from './SimulationBanner';
+import { ReadOnlyBanner } from './ReadOnlyBanner';
 import { useAuth } from '../contexts/AuthContext';
 import { hexToRgbChannels, shade } from '../utils/color';
 
@@ -43,6 +44,7 @@ export function Layout({ children }: { children: ReactNode }) {
     >
       <Navigation />
       <SimulationBanner />
+      <ReadOnlyBanner />
       <main>{children}</main>
     </div>
   );

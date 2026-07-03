@@ -59,6 +59,9 @@ model Membership {
   restaurantId Int      @map("restaurant_id")
   role         String   @db.VarChar(20) // 'propriétaire' | 'administrateur' | 'caissier' | 'cuisinier' | 'serveur'
   isActive     Boolean  @default(true) @map("is_active")
+  // Accès en lecture seule : le membre consulte ses écrans mais toute écriture (POST/PUT/PATCH/DELETE)
+  // est refusée côté serveur. Un propriétaire ne peut pas être en lecture seule (garde métier).
+  readOnly     Boolean  @default(false) @map("read_only")
   createdAt    DateTime @default(now()) @map("created_at")
 
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)

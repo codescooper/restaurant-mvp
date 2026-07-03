@@ -75,6 +75,7 @@ export async function signup(input: SignupInput) {
     restaurantName: restaurant.name,
     restaurantSlug: restaurant.slug,
     role: 'propriétaire',
+    readOnly: false,
   }];
   const accessToken = signAccessToken({
     userId: user.id,

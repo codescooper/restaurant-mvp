@@ -45,6 +45,7 @@ export const ErrorCodes = {
   ADMIN_004: 'Statut non éligible à la réactivation',
   ADMIN_005: 'Seul un restaurant en attente peut être refusé',
   AUTH_008: 'Restaurant non actif',
+  AUTH_009: 'Accès en lecture seule : action non autorisée',
   RESTAURANT_001: 'Restaurant introuvable',
   PUBLIC_001: 'Restaurant introuvable ou indisponible',
   PUBLIC_002: 'Trop de requêtes, réessayez dans un instant',

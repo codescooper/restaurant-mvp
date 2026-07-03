@@ -886,7 +886,20 @@ export default function CaissePage() {
                 </button>
               )}
             </div>
-            <div className="flex gap-2 overflow-x-auto pb-2 mb-3">
+            {/* Mobile : menu déroulant compact (une seule ligne) pour ne pas manger l'écran. */}
+            <div className="sm:hidden mb-3">
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full bg-neutral-900 border border-neutral-700 text-neutral-100 rounded-lg px-3 py-2 font-medium focus:outline-none focus:border-gold-400/60"
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>{cat === 'Tout' ? 'Toutes les sections' : cat}</option>
+                ))}
+              </select>
+            </div>
+            {/* Tablette / desktop : chips défilables. */}
+            <div className="hidden sm:flex gap-2 overflow-x-auto pb-2 mb-3">
               {CATEGORIES.map((cat) => (
                 <button
                   key={cat}
