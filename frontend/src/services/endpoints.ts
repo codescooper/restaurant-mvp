@@ -143,6 +143,14 @@ export const adminApi = {
     api.post(`/admin/restaurants/${id}/reactivate`).then((r) => r.data.data),
   reject: (id: number, reason?: string) =>
     api.post(`/admin/restaurants/${id}/reject`, { reason }).then((r) => r.data.data),
+  duplicate: (id: number) =>
+    api.post(`/admin/restaurants/${id}/duplicate`).then((r) => r.data.data as {
+      id: number;
+      name: string;
+      slug: string;
+      status: string;
+      sourceId: number;
+    }),
 };
 
 export const dishApi = {

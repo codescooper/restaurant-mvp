@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Shield, CheckCircle2, Pause, Play, XCircle, AlertCircle, Loader2, BookOpen, Globe } from 'lucide-react';
+import { Shield, CheckCircle2, Pause, Play, XCircle, AlertCircle, Loader2, BookOpen, Globe, Copy } from 'lucide-react';
 import { adminApi, adminCatalogApi } from '../services/endpoints';
 import { AdminRestaurantRow, RestaurantStatus } from '../types';
 import { getApiError } from '../services/api';
@@ -50,6 +50,19 @@ export default function SuperAdminPage() {
       else if (type === 'reactivate') await adminApi.reactivate(id);
       else if (type === 'reject') await adminApi.reject(id, reason);
       setConfirmAction(null);
+      load();
+    } catch (e) { setError(getApiError(e)); } finally { setBusyId(null); }
+  };
+
+  // Duplication en environnement de test : clone catalogue + config dans un nouveau resto « pending ».
+  const handleDuplicate = async (id: number, name: string) => {
+    if (!window.confirm(`Dupliquer « ${name} » en environnement de test ?\n\nUne copie (plats, stock, tables, paramètres, équipe) sera créée en statut « En attente », sans aucune donnée de ventes.`)) return;
+    setBusyId(id);
+    setError('');
+    try {
+      const res = await adminApi.duplicate(id);
+      alert(`✅ Copie de test créée : « ${res.name} » (statut « En attente »).\nLe propriétaire y accède via le sélecteur de restaurant.`);
+      setFilter('all');
       load();
     } catch (e) { setError(getApiError(e)); } finally { setBusyId(null); }
   };
@@ -161,6 +174,7 @@ export default function SuperAdminPage() {
                     {(r.status === 'suspended' || r.status === 'rejected') && (
                       <button disabled={busyId === r.id} onClick={() => setConfirmAction({ id: r.id, type: 'reactivate', restoName: r.name })} className="text-xs px-2 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25"><Play className="w-3 h-3 inline" /> Réactiver</button>
                     )}
+                    <button disabled={busyId === r.id} onClick={() => handleDuplicate(r.id, r.name)} title="Dupliquer en environnement de test" className="ml-1 text-xs px-2 py-1 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25">{busyId === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Copy className="w-3 h-3 inline" /> Dupliquer</>}</button>
                   </td>
                 </tr>
               );
