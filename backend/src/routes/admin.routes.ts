@@ -8,6 +8,7 @@ import {
   suspendController,
   reactivateController,
   rejectController,
+  duplicateController,
 } from '../controllers/admin.controller';
 import {
   listAdminController,
@@ -31,6 +32,8 @@ router.post('/restaurants/:id/activate', activateController);
 router.post('/restaurants/:id/suspend', validate(adminReasonSchema), suspendController);
 router.post('/restaurants/:id/reactivate', reactivateController);
 router.post('/restaurants/:id/reject', validate(adminReasonSchema), rejectController);
+// Duplication en environnement de test (clone catalogue + config, statut pending).
+router.post('/restaurants/:id/duplicate', duplicateController);
 
 // Articles — blog & success stories (contenu plateforme).
 router.get('/articles', listAdminController);

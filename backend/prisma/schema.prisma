@@ -59,6 +59,9 @@ model Membership {
   restaurantId Int      @map("restaurant_id")
   role         String   @db.VarChar(20) // 'propriétaire' | 'administrateur' | 'caissier' | 'cuisinier' | 'serveur'
   isActive     Boolean  @default(true) @map("is_active")
+  // Accès en lecture seule : le membre consulte ses écrans mais toute écriture (POST/PUT/PATCH/DELETE)
+  // est refusée côté serveur. Un propriétaire ne peut pas être en lecture seule (garde métier).
+  readOnly     Boolean  @default(false) @map("read_only")
   createdAt    DateTime @default(now()) @map("created_at")
 
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -99,6 +102,10 @@ model User {
   isActive     Boolean   @default(true) @map("is_active")
   createdAt    DateTime  @default(now()) @map("created_at")
   lastLogin    DateTime? @map("last_login")
+
+  // Génération de tokens : incrémentée à la déconnexion (et sur désactivation/reset).
+  // Les access/refresh tokens portent cette version ; un mismatch = token révoqué.
+  tokenVersion Int       @default(0) @map("token_version")
 
   // Restaurant "principal" historique (nullable, info ; le contexte vient des memberships).
   restaurantId Int?         @map("restaurant_id")
@@ -466,6 +473,9 @@ model Table {
   name          String   @db.VarChar(50)
   capacity      Int      @default(4)
   billRequested Boolean  @default(false) @map("bill_requested")
+  // Occupation posée à la main (clients installés sans commande) : le statut dérivé des commandes
+  // prime toujours ; ce flag ne joue que si la table n'a aucune commande active.
+  manuallyOccupied Boolean @default(false) @map("manually_occupied")
   createdAt     DateTime @default(now()) @map("created_at")
   restaurantId  Int?     @map("restaurant_id")
 

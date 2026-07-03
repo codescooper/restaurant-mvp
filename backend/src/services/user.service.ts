@@ -11,17 +11,18 @@ interface MemberView {
   displayName: string | null;
   role: string;
   isActive: boolean;
+  readOnly: boolean;
   lastLogin: Date | null;
   createdAt: Date;
 }
 
 function toView(m: {
-  id: number; role: string; isActive: boolean;
+  id: number; role: string; isActive: boolean; readOnly: boolean;
   user: { id: number; email: string; displayName: string | null; lastLogin: Date | null; createdAt: Date };
 }): MemberView {
   return {
     membershipId: m.id, userId: m.user.id, email: m.user.email, displayName: m.user.displayName,
-    role: m.role, isActive: m.isActive, lastLogin: m.user.lastLogin, createdAt: m.user.createdAt,
+    role: m.role, isActive: m.isActive, readOnly: m.readOnly, lastLogin: m.user.lastLogin, createdAt: m.user.createdAt,
   };
 }
 
@@ -43,7 +44,8 @@ export async function getUser(membershipId: number) {
 }
 
 // Crée un membre : réutilise le User si l'email existe, sinon le crée. Ajoute le membership au restaurant courant.
-export async function createUser(data: { email: string; password: string; role: Role; displayName?: string }) {
+// Un propriétaire n'est jamais en lecture seule (garde métier).
+export async function createUser(data: { email: string; password: string; role: Role; displayName?: string; readOnly?: boolean }) {
   const rid = getTenantIdOrThrow();
   const email = data.email.toLowerCase().trim();
   let user = await basePrisma.user.findUnique({ where: { email } });
@@ -54,7 +56,8 @@ export async function createUser(data: { email: string; password: string; role: 
   }
   const existing = await basePrisma.membership.findFirst({ where: { userId: user.id, restaurantId: rid } });
   if (existing) throw new AppError(409, 'USER_002');
-  const m = await basePrisma.membership.create({ data: { userId: user.id, restaurantId: rid, role: data.role }, include: { user: true } });
+  const readOnly = data.role === 'propriétaire' ? false : !!data.readOnly;
+  const m = await basePrisma.membership.create({ data: { userId: user.id, restaurantId: rid, role: data.role, readOnly }, include: { user: true } });
   return toView(m);
 }
 
@@ -65,7 +68,7 @@ async function countActiveOwners(excludeMembershipId?: number) {
   });
 }
 
-export async function updateUser(membershipId: number, data: { role?: Role; password?: string; displayName?: string }) {
+export async function updateUser(membershipId: number, data: { role?: Role; password?: string; displayName?: string; readOnly?: boolean }) {
   const rid = getTenantIdOrThrow();
   const m = await basePrisma.membership.findFirst({ where: { id: membershipId, restaurantId: rid }, include: { user: true } });
   if (!m) throw new AppError(404, 'USER_001');
@@ -74,7 +77,16 @@ export async function updateUser(membershipId: number, data: { role?: Role; pass
   if (m.role === 'propriétaire' && data.role && data.role !== 'propriétaire' && (await countActiveOwners(membershipId)) === 0) {
     throw new AppError(400, 'USER_004');
   }
-  if (data.role) await basePrisma.membership.update({ where: { id: membershipId }, data: { role: data.role } });
+  // Rôle et/ou lecture seule. Un propriétaire n'est jamais en lecture seule : le rôle final
+  // (nouveau si fourni, sinon l'actuel) décide si readOnly peut être vrai.
+  const finalRole = data.role ?? m.role;
+  const membershipData: { role?: Role; readOnly?: boolean } = {};
+  if (data.role) membershipData.role = data.role;
+  if (data.readOnly !== undefined) membershipData.readOnly = finalRole === 'propriétaire' ? false : data.readOnly;
+  else if (data.role === 'propriétaire') membershipData.readOnly = false; // promotion propriétaire → lève la lecture seule
+  if (Object.keys(membershipData).length) {
+    await basePrisma.membership.update({ where: { id: membershipId }, data: membershipData });
+  }
   if (data.password || data.displayName !== undefined) {
     await basePrisma.user.update({
       where: { id: m.user.id },

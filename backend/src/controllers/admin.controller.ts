@@ -25,3 +25,7 @@ export const reactivateController = asyncHandler(async (req, res) => {
 export const rejectController = asyncHandler(async (req, res) => {
   sendSuccess(res, await adminService.rejectRestaurant(Number(req.params.id), req.body?.reason));
 });
+
+export const duplicateController = asyncHandler(async (req, res) => {
+  sendSuccess(res, await adminService.duplicateRestaurant(Number(req.params.id)), 201);
+});

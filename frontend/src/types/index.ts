@@ -85,6 +85,7 @@ export interface MembershipView {
   restaurantName: string;
   restaurantSlug: string;
   role: Role;
+  readOnly: boolean;
 }
 
 export interface AuthResponse {

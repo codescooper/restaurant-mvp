@@ -269,12 +269,14 @@ export const createUserSchema = z.object({
   password: z.string().min(6),
   role: z.enum(ROLES),
   displayName: z.string().min(1).max(80).optional(),
+  readOnly: z.boolean().optional(),
 });
 
 export const updateUserSchema = z.object({
   role: z.enum(ROLES).optional(),
   password: z.string().min(6).optional(),
   displayName: z.string().min(1).max(80).optional(),
+  readOnly: z.boolean().optional(),
 });
 
 // --- Paiement mixte ---
@@ -354,6 +356,10 @@ export const updateTableSchema = createTableSchema.partial();
 
 export const billRequestSchema = z.object({
   requested: z.boolean(),
+});
+
+export const setTableStatusSchema = z.object({
+  status: z.enum(['libre', 'occupée']),
 });
 
 export const mergeTableSchema = z.object({

@@ -8,10 +8,13 @@ export interface AccessPayload {
   // Contexte restaurant actif (absent tant qu'aucun restaurant n'est sélectionné, ex. super-admin).
   restaurantId?: number;
   role?: Role;
+  // Version de token (révocation). Absente sur les tokens émis avant cette fonctionnalité → 0.
+  tokenVersion?: number;
 }
 
 export interface RefreshPayload {
   userId: number;
+  tokenVersion?: number;
 }
 
 export function signAccessToken(payload: AccessPayload): string {

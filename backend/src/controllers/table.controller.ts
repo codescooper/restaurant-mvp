@@ -34,6 +34,10 @@ export const billRequestController = asyncHandler(async (req, res) => {
   sendSuccess(res, await tableService.setBillRequested(Number(req.params.id), req.body.requested));
 });
 
+export const setTableStatusController = asyncHandler(async (req, res) => {
+  sendSuccess(res, await tableService.setTableStatus(Number(req.params.id), req.body.status, req.user?.id));
+});
+
 export const mergeTableController = asyncHandler(async (req, res) => {
   sendSuccess(res, await tableService.mergeTable(Number(req.params.id), req.body.targetTableId, req.user?.id));
 });

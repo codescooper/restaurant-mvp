@@ -2,7 +2,7 @@ import PDFDocument from 'pdfkit';
 import { Response } from 'express';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { DashboardData, FinancialReport, ProductReport } from '../services/stats.service';
+import { DashboardData, FinancialReport, ProductReport, OrdersExport } from '../services/stats.service';
 import { PayslipResult, PayslipLine, DisaRow } from '../services/payroll.service';
 
 const GOLD = '#B8902A'; // or assombri : meilleur contraste à l'impression que #D4AF37
@@ -52,6 +52,101 @@ function escapeCsv(value: string | number): string {
 // ─────────────────────────────────────────────────────────────────────────────
 // Dashboard (rapport résumé sur plage de dates libres) — CSV + PDF.
 // ─────────────────────────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Journal des commandes (une ligne par commande) sur une plage de dates — CSV + PDF.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CHANNEL_LABELS: Record<string, string> = {
+  sur_place: 'Sur place',
+  emporter: 'À emporter',
+  livraison: 'Livraison',
+};
+const dateTime = (d: Date) => format(d, 'dd/MM/yyyy HH:mm', { locale: fr });
+
+export function ordersExportToCsv(data: OrdersExport): string {
+  const lines: string[] = [];
+  lines.push(`Journal des commandes,${escapeCsv(data.restaurantName)}`);
+  lines.push(`Période,${escapeCsv(periodLabel(data))}`);
+  lines.push('');
+  lines.push('Date/heure,N° commande,Table,Canal,Statut,Payé,Paiement,Client,Articles,Total (FCFA),Remise (FCFA),Net (FCFA),Pourboire (FCFA)');
+  for (const r of data.rows) {
+    lines.push([
+      escapeCsv(dateTime(r.createdAt)),
+      escapeCsv(r.orderNumber),
+      escapeCsv(r.tableName ?? '—'),
+      escapeCsv(CHANNEL_LABELS[r.channel] ?? r.channel),
+      escapeCsv(r.status),
+      r.isPaid ? 'Oui' : 'Non',
+      escapeCsv(r.paymentMethod ?? '—'),
+      escapeCsv(r.customerName ?? ''),
+      escapeCsv(r.itemsSummary),
+      r.total,
+      r.discount,
+      r.finalTotal,
+      r.tipAmount,
+    ].join(','));
+  }
+  lines.push('');
+  lines.push(`Total encaissé (payées),${data.totalFinal}`);
+  lines.push(`Nombre de commandes,${data.rows.length}`);
+  return lines.join('\n');
+}
+
+export function streamOrdersExportPdf(res: Response, data: OrdersExport): void {
+  const doc = new PDFDocument({ margin: 30, size: 'A4', layout: 'landscape' });
+  const fileLabel = periodLabel(data).replace(/[^a-zA-Z0-9_\-]/g, '_');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="commandes-${fileLabel}.pdf"`);
+  doc.pipe(res);
+
+  doc.fillColor(GOLD).fontSize(16).text(data.restaurantName, { align: 'left' });
+  doc.fillColor('#000').fontSize(12).text('Journal des commandes');
+  doc.fillColor(GREY).fontSize(9).text(periodLabel(data));
+  doc.moveDown(0.5);
+
+  // En-têtes de colonnes (largeurs fixes, page paysage ~ 780 pts utiles).
+  const cols = [
+    { label: 'Date/heure', w: 90 },
+    { label: 'N°', w: 70 },
+    { label: 'Table', w: 55 },
+    { label: 'Statut', w: 65 },
+    { label: 'Payé', w: 32 },
+    { label: 'Paiement', w: 70 },
+    { label: 'Articles', w: 250 },
+    { label: 'Net', w: 65 },
+  ];
+  const startX = doc.x;
+  const drawRow = (cells: string[], opts?: { header?: boolean }) => {
+    const y = doc.y;
+    let x = startX;
+    doc.fontSize(8).fillColor(opts?.header ? '#000' : '#222');
+    cells.forEach((c, i) => {
+      doc.text(c, x + 2, y, { width: cols[i].w - 4, ellipsis: true, lineBreak: false });
+      x += cols[i].w;
+    });
+    doc.moveDown(0.4);
+    doc.moveTo(startX, doc.y - 2).lineTo(startX + cols.reduce((s, c) => s + c.w, 0), doc.y - 2).strokeColor(LINE).lineWidth(0.5).stroke();
+  };
+  drawRow(cols.map((c) => c.label), { header: true });
+  for (const r of data.rows) {
+    if (doc.y > 520) doc.addPage({ margin: 30, size: 'A4', layout: 'landscape' });
+    drawRow([
+      dateTime(r.createdAt),
+      r.orderNumber,
+      r.tableName ?? '—',
+      r.status,
+      r.isPaid ? 'Oui' : 'Non',
+      r.paymentMethod ?? '—',
+      r.itemsSummary,
+      fcfa(r.finalTotal),
+    ]);
+  }
+  doc.moveDown(0.5);
+  doc.fontSize(10).fillColor('#000').text(`Total encaissé (commandes payées) : ${fcfa(data.totalFinal)}`);
+  doc.fontSize(9).fillColor(GREY).text(`Nombre de commandes : ${data.rows.length}`);
+  doc.end();
+}
 
 export function dashboardToCsv(data: DashboardData, label: string): string {
   const lines: string[] = [];

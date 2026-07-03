@@ -97,6 +97,8 @@ export const authApi = {
     }),
   switchRestaurant: (restaurantId: number) =>
     api.post('/auth/switch-restaurant', { restaurantId }).then((r) => r.data.data as AuthResponse),
+  // Déconnexion serveur : invalide les tokens en circulation (incrémente la version de token).
+  logout: () => api.post('/auth/logout').then((r) => r.data.data as { loggedOut: boolean }),
 };
 
 export const signupApi = {
@@ -141,6 +143,14 @@ export const adminApi = {
     api.post(`/admin/restaurants/${id}/reactivate`).then((r) => r.data.data),
   reject: (id: number, reason?: string) =>
     api.post(`/admin/restaurants/${id}/reject`, { reason }).then((r) => r.data.data),
+  duplicate: (id: number) =>
+    api.post(`/admin/restaurants/${id}/duplicate`).then((r) => r.data.data as {
+      id: number;
+      name: string;
+      slug: string;
+      status: string;
+      sourceId: number;
+    }),
 };
 
 export const dishApi = {
@@ -229,10 +239,18 @@ export const tableApi = {
             tip: number;
             change: number;
             paymentMethod: string;
+            // Détail des commandes réglées (toutes les commandes de la table) pour le reçu.
+            orders: {
+              orderNumber: string;
+              finalTotal: number;
+              items: { dishName: string; variantName: string | null; quantity: number; subtotal: number; isOffered: boolean }[];
+            }[];
           }
       ),
   billRequest: (id: number, requested: boolean) =>
     api.patch(`/tables/${id}/bill-request`, { requested }).then((r) => r.data.data),
+  setStatus: (id: number, status: 'libre' | 'occupée') =>
+    api.patch(`/tables/${id}/status`, { status }).then((r) => r.data.data as { tableId: number; status: string }),
   merge: (id: number, targetTableId: number) =>
     api.post(`/tables/${id}/merge`, { targetTableId }).then((r) => r.data.data),
   reservations: () => api.get('/tables/reservations').then((r) => r.data.data as Reservation[]),
@@ -274,15 +292,16 @@ export interface MemberRow {
   displayName: string | null;
   role: Role;
   isActive: boolean;
+  readOnly: boolean;
   lastLogin: string | null;
   createdAt: string;
 }
 
 export const userApi = {
   list: () => api.get('/users').then((r) => r.data.data as MemberRow[]),
-  create: (data: { email: string; password: string; role: Role; displayName?: string }) =>
+  create: (data: { email: string; password: string; role: Role; displayName?: string; readOnly?: boolean }) =>
     api.post('/users', data).then((r) => r.data.data as MemberRow),
-  update: (membershipId: number, data: { role?: Role; password?: string; displayName?: string }) =>
+  update: (membershipId: number, data: { role?: Role; password?: string; displayName?: string; readOnly?: boolean }) =>
     api.put(`/users/${membershipId}`, data).then((r) => r.data.data as MemberRow),
   toggle: (membershipId: number) => api.patch(`/users/${membershipId}/toggle-active`).then((r) => r.data.data as MemberRow),
   remove: (membershipId: number) => api.delete(`/users/${membershipId}`).then((r) => r.data.data),
@@ -398,6 +417,11 @@ export const statsApi = {
   downloadReport: (kind: 'report' | 'product-report', start: string, end: string, format: 'pdf' | 'csv') =>
     api
       .get(`/stats/${kind}`, { params: { start, end, format }, responseType: 'blob' })
+      .then((r) => r.data as Blob),
+  // Journal des commandes (une ligne par commande) sur une plage de dates, anciennes incluses.
+  downloadOrders: (start: string, end: string, format: 'pdf' | 'csv') =>
+    api
+      .get('/stats/orders', { params: { start, end, format }, responseType: 'blob' })
       .then((r) => r.data as Blob),
 };
 

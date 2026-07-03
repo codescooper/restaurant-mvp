@@ -8,9 +8,10 @@ import { AccessPayload } from '../utils/jwt';
 
 export async function authenticate(req: Request, res: Response, next: NextFunction) {
   try {
+    // Uniquement via l'en-tête Authorization : jamais en query string (fuite dans les logs
+    // proxy/serveur et l'historique navigateur). Les téléchargements passent par axios (blob) avec l'en-tête.
     const header = req.headers.authorization;
-    const queryToken = typeof req.query.token === 'string' ? req.query.token : undefined;
-    const token = header?.startsWith('Bearer ') ? header.slice(7) : queryToken;
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
     if (!token) return sendError(res, 401, 'AUTH_003', 'Token manquant');
 
     let decoded: AccessPayload;
@@ -23,6 +24,9 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 
     const user = await basePrisma.user.findUnique({ where: { id: decoded.userId } });
     if (!user || !user.isActive) return sendError(res, 403, 'AUTH_004');
+    // Révocation : un access token dont la version ne correspond plus est rejeté (déconnexion,
+    // désactivation…). Tokens émis avant la fonctionnalité : pas de version → traités comme 0.
+    if ((decoded.tokenVersion ?? 0) !== user.tokenVersion) return sendError(res, 401, 'AUTH_002');
 
     req.user = { id: user.id, isSuperAdmin: user.isSuperAdmin };
 
@@ -37,7 +41,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       });
       if (!membership) return sendError(res, 403, 'AUTH_005');
       req.restaurantId = decoded.restaurantId;
-      req.membership = { restaurantId: decoded.restaurantId, role: membership.role };
+      req.membership = { restaurantId: decoded.restaurantId, role: membership.role, readOnly: membership.readOnly };
     }
     return next();
   } catch {
@@ -57,6 +61,18 @@ export function requireRole(...roles: Role[]) {
 // Réservé au super-admin plateforme.
 export function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.user?.isSuperAdmin) return sendError(res, 403, 'AUTH_005');
+  return next();
+}
+
+// Accès en lecture seule : refuse toute méthode d'écriture (POST/PUT/PATCH/DELETE).
+// À monter sur les routeurs métier tenant, APRÈS authenticate. Les GET/HEAD passent.
+// C'est la garde qui a les vraies dents : peu importe ce que fait le frontend, un membre
+// en lecture seule ne peut rien muter côté serveur.
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+export function blockWriteIfReadOnly(req: Request, res: Response, next: NextFunction) {
+  if (req.membership?.readOnly && !READ_METHODS.has(req.method)) {
+    return sendError(res, 403, 'AUTH_009', 'Accès en lecture seule : action non autorisée');
+  }
   return next();
 }
 

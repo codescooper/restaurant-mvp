@@ -146,7 +146,7 @@ export default function DashboardPage() {
 
   // Téléchargement via requête authentifiée (token dans l'en-tête, pas l'URL) : on récupère le
   // fichier en Blob puis on l'enregistre via une URL objet (blob:), même origine → fiable.
-  const handleDownloadReport = async (kind: 'report' | 'product-report', format: 'pdf' | 'csv') => {
+  const handleDownloadReport = async (kind: 'report' | 'product-report' | 'orders', format: 'pdf' | 'csv') => {
     setExportError('');
     if (!reportStart || !reportEnd) {
       setExportError('Choisis une date de début et une date de fin.');
@@ -158,8 +158,12 @@ export default function DashboardPage() {
     }
     setDownloading(true);
     try {
-      const blob = await statsApi.downloadReport(kind, reportStart, reportEnd, format);
-      const filename = kind === 'product-report' ? 'rapport-produits' : 'rapport-financier';
+      const blob =
+        kind === 'orders'
+          ? await statsApi.downloadOrders(reportStart, reportEnd, format)
+          : await statsApi.downloadReport(kind, reportStart, reportEnd, format);
+      const filename =
+        kind === 'orders' ? 'commandes' : kind === 'product-report' ? 'rapport-produits' : 'rapport-financier';
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -687,6 +691,32 @@ export default function DashboardPage() {
                 <div>
                   <div className="font-semibold">Données produits</div>
                   <div className="text-sm opacity-90">Télécharger CSV (tableur)</div>
+                </div>
+              </button>
+            </div>
+
+            <div className="text-xs uppercase tracking-wide text-neutral-500 mb-2 mt-4">Journal des commandes</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                onClick={() => handleDownloadReport('orders', 'csv')}
+                disabled={downloading}
+                className="flex items-center gap-3 bg-gold-400 hover:bg-gold-300 text-black rounded-lg p-4 text-left font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Download className="w-6 h-6" />
+                <div>
+                  <div className="font-semibold">Commandes (CSV)</div>
+                  <div className="text-sm opacity-80">Toutes les commandes de la période, ligne par ligne</div>
+                </div>
+              </button>
+              <button
+                onClick={() => handleDownloadReport('orders', 'pdf')}
+                disabled={downloading}
+                className="flex items-center gap-3 bg-neutral-950/40 hover:bg-neutral-900 border border-neutral-800 rounded-lg p-4 text-left disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Download className="w-6 h-6" />
+                <div>
+                  <div className="font-semibold">Commandes (PDF)</div>
+                  <div className="text-sm opacity-90">Journal imprimable de la période</div>
                 </div>
               </button>
             </div>

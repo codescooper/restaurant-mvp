@@ -16,7 +16,7 @@ describe('homeForRole', () => {
 
 describe('resolvePostLogin', () => {
   const m = (restaurantId: number, role: MembershipView['role']): MembershipView =>
-    ({ restaurantId, role, restaurantName: 'R', restaurantSlug: 's' });
+    ({ restaurantId, role, restaurantName: 'R', restaurantSlug: 's', readOnly: false });
   it('un seul membership → sélection auto', () => {
     expect(resolvePostLogin([m(1, 'caissier')])).toEqual({ autoSelected: true, restaurantId: 1, role: 'caissier' });
   });

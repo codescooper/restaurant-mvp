@@ -4,6 +4,13 @@ import bcrypt from 'bcrypt';
 const prisma = new PrismaClient();
 
 async function main() {
+  // Garde-fou : ce seed EFFACE toutes les données (deleteMany global) et crée des comptes de
+  // démonstration à mots de passe publics. Interdit en production pour éviter la perte de données
+  // et l'exposition de comptes par défaut. Pour amorcer le super-admin en prod : create-superadmin.ts.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Le seed de démonstration est destructif et interdit en production. Utilisez create-superadmin.ts.');
+  }
+
   console.log('Seed: nettoyage...');
   // Ordre FK. memberships avant users ; tout le tenant avant restaurants.
   await prisma.notificationRead.deleteMany();

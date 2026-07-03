@@ -5,6 +5,7 @@ export interface MembershipView {
   restaurantName: string;
   restaurantSlug: string;
   role: string;
+  readOnly: boolean;
 }
 
 // Retourne tous les memberships actifs d'un utilisateur, QUEL QUE SOIT le statut du restaurant
@@ -23,6 +24,7 @@ export async function listActiveMembershipsForUser(userId: number): Promise<Memb
     restaurantName: m.restaurant.name,
     restaurantSlug: m.restaurant.slug,
     role: m.role,
+    readOnly: m.readOnly,
   }));
 }
 
