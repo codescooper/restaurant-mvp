@@ -24,6 +24,11 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://restaurant:restaurant@localhost:5433/restaurant_test?schema=public
+      JWT_SECRET: test_jwt_secret
+      JWT_REFRESH_SECRET: test_refresh_secret
+      NODE_ENV: test
     defaults:
       run:
         working-directory: backend
