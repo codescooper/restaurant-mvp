@@ -110,6 +110,8 @@ export const ORDER_STATUSES = [
   'commandée',
   'en_cours',
   'prête',
+  'en_livraison',
+  'livrée',
   'servie',
   'annulée',
 ] as const;
@@ -119,7 +121,9 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const STATUS_TRANSITIONS: Record<string, string[]> = {
   commandée: ['en_cours', 'annulée'],
   en_cours: ['prête', 'annulée'],
-  prête: ['servie', 'annulée'],
+  prête: ['servie', 'en_livraison', 'annulée'],
+  en_livraison: ['livrée', 'annulée'],
+  livrée: [],
   servie: [],
   annulée: [],
 };

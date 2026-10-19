@@ -77,3 +77,64 @@ describe('GET /api/public/restaurants/:slug — page publique', () => {
     expect(res.body.error.code).toBe('PUBLIC_001');
   });
 });
+
+describe('Commandes publiques avec compte client', () => {
+  it('crée un compte, une commande de livraison et permet son suivi', async () => {
+    const registration = await request(app)
+      .post('/api/public/restaurants/resto-a/customers/register')
+      .send({
+        displayName: 'Awa Client',
+        email: 'awa@example.test',
+        phone: '+225 07 00 00 00 01',
+        password: 'secret123',
+      });
+
+    expect(registration.status).toBe(201);
+    expect(registration.body.data.token).toHaveLength(64);
+    const token = registration.body.data.token as string;
+
+    const dish = await basePrisma.dish.findFirst({
+      where: { restaurant: { slug: 'resto-a' }, name: 'Thiéboudienne' },
+    });
+    expect(dish).toBeTruthy();
+
+    const created = await request(app)
+      .post('/api/public/restaurants/resto-a/orders')
+      .set('x-customer-token', token)
+      .send({
+        items: [{ dishId: dish!.id, quantity: 2 }],
+        address: { address: 'Cocody Angré, près du marché', city: 'Abidjan' },
+        saveAddress: true,
+      });
+
+    expect(created.status).toBe(201);
+    expect(created.body.data.channel).toBe('livraison');
+    expect(created.body.data.customerAccountId).toBe(registration.body.data.customer.id);
+    expect(created.body.data.deliveryAddress).toBe('Cocody Angré, près du marché');
+
+    const orders = await request(app)
+      .get('/api/public/restaurants/resto-a/orders')
+      .set('x-customer-token', token);
+    expect(orders.status).toBe(200);
+    expect(orders.body.data).toHaveLength(1);
+    expect(orders.body.data[0].orderNumber).toBe(created.body.data.orderNumber);
+
+    const me = await request(app)
+      .get('/api/public/restaurants/resto-a/customers/me')
+      .set('x-customer-token', token);
+    expect(me.body.data.addresses).toHaveLength(1);
+  });
+
+  it('refuse un jeton client sur un autre restaurant', async () => {
+    const login = await request(app)
+      .post('/api/public/restaurants/resto-a/customers/login')
+      .send({ email: 'awa@example.test', password: 'secret123' });
+    expect(login.status).toBe(200);
+
+    const res = await request(app)
+      .get('/api/public/restaurants/resto-b/orders')
+      .set('x-customer-token', login.body.data.token);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('CUSTOMER_003');
+  });
+});

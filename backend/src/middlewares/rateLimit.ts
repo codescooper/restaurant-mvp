@@ -39,3 +39,11 @@ export const publicReadLimiter = rateLimit({
   legacyHeaders: false,
   handler: (_req, res) => sendError(res, 429, 'PUBLIC_002', 'Trop de requêtes, réessayez dans un instant'),
 });
+
+export const publicWriteLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => sendError(res, 429, 'PUBLIC_002', 'Trop de tentatives, réessayez dans un instant'),
+});

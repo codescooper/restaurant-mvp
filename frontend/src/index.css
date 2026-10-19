@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .public-input {
+    @apply w-full border border-neutral-700 bg-neutral-900 px-3 py-3 text-sm text-white outline-none placeholder:text-neutral-600 focus:border-gold-400;
+  }
+}
+
 /* Canaux RGB de la palette gold (R G B sans virgules, pour rgb(var(--gold-xxx) / alpha)).
    Valeurs par défaut = hex actuels convertis. Sans branding, l'apparence est inchangée. */
 :root {

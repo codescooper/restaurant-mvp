@@ -204,7 +204,7 @@ export interface OrderLineItem {
   notes?: string | null;
 }
 
-export type OrderStatus = 'commandée' | 'en_cours' | 'prête' | 'servie' | 'annulée';
+export type OrderStatus = 'commandée' | 'en_cours' | 'prête' | 'en_livraison' | 'livrée' | 'servie' | 'annulée';
 
 export interface OrderPaymentLine {
   method: string;
@@ -236,6 +236,12 @@ export interface Order {
   deliveryPlatform?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
+  customerAccountId?: number | null;
+  deliveryAddress?: string | null;
+  deliveryCity?: string | null;
+  deliveryInstructions?: string | null;
+  deliveryStartedAt?: string | null;
+  deliveredAt?: string | null;
   tableId?: number | null;
   serverId?: number | null;
   paidAt?: string | null;

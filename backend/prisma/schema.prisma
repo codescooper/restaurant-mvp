@@ -20,34 +20,35 @@ model Restaurant {
   status    String   @default("active") @db.VarChar(20) // 'pending' | 'active' | 'suspended'
   createdAt DateTime @default(now()) @map("created_at")
 
-  activatedAt       DateTime? @map("activated_at")
-  rejectedAt        DateTime? @map("rejected_at")
-  rejectedReason    String?   @map("rejected_reason") @db.Text
-  suspendedAt       DateTime? @map("suspended_at")
-  suspendedReason   String?   @map("suspended_reason") @db.Text
+  activatedAt     DateTime? @map("activated_at")
+  rejectedAt      DateTime? @map("rejected_at")
+  rejectedReason  String?   @map("rejected_reason") @db.Text
+  suspendedAt     DateTime? @map("suspended_at")
+  suspendedReason String?   @map("suspended_reason") @db.Text
 
-  memberships      Membership[]
-  users            User[] // utilisateurs dont c'est le restaurant "principal" historique (nullable)
-  dishes           Dish[]
-  stockItems       StockItem[]
-  orders           Order[]
-  tables           Table[]
-  cashSessions     CashSession[]
-  reservations     Reservation[]
-  promotions       Promotion[]
-  expenses         Expense[]
-  employees        Employee[]
-  suppliers        Supplier[]
-  purchases        Purchase[]
-  inventories      Inventory[]
-  notifications    Notification[]
-  auditLogs        AuditLog[]
-  appSettings      AppSetting[]
-  stockMovements   StockMovement[]
-  invitations      Invitation[]
-  catalogRequests  CatalogRequest[]
-  orderPayments    OrderPayment[]
-  budgets          Budget[]
+  memberships     Membership[]
+  users           User[] // utilisateurs dont c'est le restaurant "principal" historique (nullable)
+  dishes          Dish[]
+  stockItems      StockItem[]
+  orders          Order[]
+  tables          Table[]
+  cashSessions    CashSession[]
+  reservations    Reservation[]
+  promotions      Promotion[]
+  expenses        Expense[]
+  employees       Employee[]
+  suppliers       Supplier[]
+  purchases       Purchase[]
+  inventories     Inventory[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+  appSettings     AppSetting[]
+  stockMovements  StockMovement[]
+  invitations     Invitation[]
+  catalogRequests CatalogRequest[]
+  orderPayments   OrderPayment[]
+  budgets         Budget[]
+  customers       Customer[]
 
   @@map("restaurants")
 }
@@ -105,32 +106,85 @@ model User {
 
   // Génération de tokens : incrémentée à la déconnexion (et sur désactivation/reset).
   // Les access/refresh tokens portent cette version ; un mismatch = token révoqué.
-  tokenVersion Int       @default(0) @map("token_version")
+  tokenVersion Int @default(0) @map("token_version")
 
   // Restaurant "principal" historique (nullable, info ; le contexte vient des memberships).
   restaurantId Int?         @map("restaurant_id")
   restaurant   Restaurant?  @relation(fields: [restaurantId], references: [id])
   memberships  Membership[]
 
-  createdOrders      Order[]            @relation("CreatedOrders")
-  servedOrders       Order[]            @relation("ServerOrders")
-  cancelledOrders    Order[]            @relation("CancelledOrders")
-  refundedOrders     Order[]            @relation("RefundedOrders")
-  stockMovements     StockMovement[]
-  notificationReads  NotificationRead[]
-  cashSessions       CashSession[]      @relation("CashierSessions")
-  closedSessions     CashSession[]      @relation("ClosedSessions")
-  auditLogs          AuditLog[]
-  purchases          Purchase[]
-  inventories        Inventory[]
-  reservations       Reservation[]
-  employee           Employee?
-  expenses           Expense[]
-  invitationsCreated      Invitation[]     @relation("InvitationCreator")
-  articlesCreated         Article[]        @relation("ArticleCreator")
-  catalogRequestsCreated  CatalogRequest[] @relation("CatalogRequestCreator")
+  createdOrders          Order[]            @relation("CreatedOrders")
+  servedOrders           Order[]            @relation("ServerOrders")
+  cancelledOrders        Order[]            @relation("CancelledOrders")
+  refundedOrders         Order[]            @relation("RefundedOrders")
+  stockMovements         StockMovement[]
+  notificationReads      NotificationRead[]
+  cashSessions           CashSession[]      @relation("CashierSessions")
+  closedSessions         CashSession[]      @relation("ClosedSessions")
+  auditLogs              AuditLog[]
+  purchases              Purchase[]
+  inventories            Inventory[]
+  reservations           Reservation[]
+  employee               Employee?
+  expenses               Expense[]
+  invitationsCreated     Invitation[]       @relation("InvitationCreator")
+  articlesCreated        Article[]          @relation("ArticleCreator")
+  catalogRequestsCreated CatalogRequest[]   @relation("CatalogRequestCreator")
 
   @@map("users")
+}
+
+// Compte public d'un client. Il est volontairement séparé de User/Membership :
+// un client ne peut jamais obtenir les permissions d'un employé du restaurant.
+model Customer {
+  id           Int       @id @default(autoincrement())
+  restaurantId Int       @map("restaurant_id")
+  email        String    @db.VarChar(190)
+  phone        String    @db.VarChar(30)
+  displayName  String    @map("display_name") @db.VarChar(100)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  lastLogin    DateTime? @map("last_login")
+
+  restaurant Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  addresses  CustomerAddress[]
+  sessions   CustomerSession[]
+  orders     Order[]
+
+  @@unique([restaurantId, email])
+  @@index([restaurantId, phone], map: "idx_customers_restaurant_phone")
+  @@map("customers")
+}
+
+model CustomerAddress {
+  id           Int      @id @default(autoincrement())
+  customerId   Int      @map("customer_id")
+  label        String   @default("Livraison") @db.VarChar(50)
+  address      String   @db.VarChar(300)
+  city         String?  @db.VarChar(100)
+  instructions String?  @db.VarChar(500)
+  isDefault    Boolean  @default(false) @map("is_default")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId], map: "idx_customer_addresses_customer")
+  @@map("customer_addresses")
+}
+
+model CustomerSession {
+  id         Int      @id @default(autoincrement())
+  customerId Int      @map("customer_id")
+  tokenHash  String   @unique @map("token_hash") @db.VarChar(64)
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId], map: "idx_customer_sessions_customer")
+  @@index([expiresAt], map: "idx_customer_sessions_expiry")
+  @@map("customer_sessions")
 }
 
 // Dépense d'exploitation (charges générales, hors achats fournisseurs/stock) (§ gestion).
@@ -159,39 +213,39 @@ model Expense {
 // Fiche employé (RH) : distincte du compte de connexion (User), reliée optionnellement via userId.
 // Gère aussi le personnel sans accès à l'app. Données sensibles (salaire) : routes réservées à l'admin.
 model Employee {
-  id               Int       @id @default(autoincrement())
+  id                Int       @id @default(autoincrement())
   // Identité & contact
-  firstName        String    @map("first_name") @db.VarChar(50)
-  lastName         String    @map("last_name") @db.VarChar(50)
-  phone            String?   @db.VarChar(30)
-  email            String?   @db.VarChar(100)
-  address          String?   @db.Text
-  photoUrl         String?   @map("photo_url") @db.Text
+  firstName         String    @map("first_name") @db.VarChar(50)
+  lastName          String    @map("last_name") @db.VarChar(50)
+  phone             String?   @db.VarChar(30)
+  email             String?   @db.VarChar(100)
+  address           String?   @db.Text
+  photoUrl          String?   @map("photo_url") @db.Text
   // Contrat
-  position         String?   @db.VarChar(60)
-  contractType     String?   @map("contract_type") @db.VarChar(20)
-  hireDate         DateTime? @map("hire_date")
-  endDate          DateTime? @map("end_date")
+  position          String?   @db.VarChar(60)
+  contractType      String?   @map("contract_type") @db.VarChar(20)
+  hireDate          DateTime? @map("hire_date")
+  endDate           DateTime? @map("end_date")
   // Rémunération (FCFA, sans centimes)
-  salary           Int?
-  salaryPeriod     String?   @map("salary_period") @db.VarChar(15)
-  paymentMethod    String?   @map("payment_method") @db.VarChar(20)
+  salary            Int?
+  salaryPeriod      String?   @map("salary_period") @db.VarChar(15)
+  paymentMethod     String?   @map("payment_method") @db.VarChar(20)
   // RH & urgence
-  emergencyContact String?   @map("emergency_contact") @db.VarChar(100)
-  emergencyPhone   String?   @map("emergency_phone") @db.VarChar(30)
-  idNumber         String?   @map("id_number") @db.VarChar(50)
-  notes            String?   @db.Text
+  emergencyContact  String?   @map("emergency_contact") @db.VarChar(100)
+  emergencyPhone    String?   @map("emergency_phone") @db.VarChar(30)
+  idNumber          String?   @map("id_number") @db.VarChar(50)
+  notes             String?   @db.Text
   // Paie / CNPS
   cnpsNumber        String?   @map("cnps_number") @db.VarChar(30)
   maritalStatus     String?   @map("marital_status") @db.VarChar(20)
   dependentChildren Int?      @map("dependent_children")
   birthDate         DateTime? @map("birth_date") // requis pour la déclaration DISA
   // Statut & lien compte
-  isActive         Boolean   @default(true) @map("is_active")
-  userId           Int?      @unique @map("user_id")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
-  restaurantId     Int?      @map("restaurant_id")
+  isActive          Boolean   @default(true) @map("is_active")
+  userId            Int?      @unique @map("user_id")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  restaurantId      Int?      @map("restaurant_id")
 
   user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   restaurant Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
@@ -213,9 +267,9 @@ model StockItem {
   // Poste budgétaire d'approvisionnement (Cuisine / Épicerie / Bières …). Sert au module Budget :
   // regroupement des articles pour la répartition ET agrégation des achats réels au suivi. Null = « Divers ».
   budgetCategory   String?  @map("budget_category") @db.VarChar(50)
-  lastUpdated    DateTime @default(now()) @map("last_updated")
-  createdAt      DateTime @default(now()) @map("created_at")
-  restaurantId   Int?     @map("restaurant_id")
+  lastUpdated      DateTime @default(now()) @map("last_updated")
+  createdAt        DateTime @default(now()) @map("created_at")
+  restaurantId     Int?     @map("restaurant_id")
 
   dishIngredients    DishIngredient[]
   variantIngredients VariantIngredient[]
@@ -304,66 +358,73 @@ model VariantIngredient {
 }
 
 model Order {
-  id                  Int       @id @default(autoincrement())
-  orderNumber         String    @map("order_number") @db.VarChar(20)
-  total               Int
-  discountAmount      Int       @default(0) @map("discount_amount")
-  discountPercent     Float     @default(0) @map("discount_percent")
-  finalTotal          Int       @map("final_total")
+  id                   Int       @id @default(autoincrement())
+  orderNumber          String    @map("order_number") @db.VarChar(20)
+  total                Int
+  discountAmount       Int       @default(0) @map("discount_amount")
+  discountPercent      Float     @default(0) @map("discount_percent")
+  finalTotal           Int       @map("final_total")
   // Acompte de réservation déduit lors du règlement de cette commande (l'argent a déjà été encaissé
   // à la réservation). La caisse compte (finalTotal − depositApplied) pour ne pas double-compter.
-  depositApplied      Int       @default(0) @map("deposit_applied")
-  paymentMethod       String?   @map("payment_method") @db.VarChar(20)
-  paymentDetails      Json?     @map("payment_details")
-  mobileMoneyProvider String?   @map("mobile_money_provider") @db.VarChar(20)
-  cashGiven           Int?      @map("cash_given")
-  changeReturned      Int?      @map("change_returned")
-  channel             String    @default("sur_place") @db.VarChar(20)
-  deliveryPlatform    String?   @map("delivery_platform") @db.VarChar(20)
-  customerName        String?   @map("customer_name") @db.VarChar(100)
-  customerPhone       String?   @map("customer_phone") @db.VarChar(30)
-  taxRate             Float     @default(0) @map("tax_rate")
-  taxAmount           Int       @default(0) @map("tax_amount")
-  tipAmount           Int       @default(0) @map("tip_amount")
-  tipMethod           String?   @map("tip_method") @db.VarChar(20)
-  promotionId         Int?      @map("promotion_id")
-  promoLabel          String?   @map("promo_label") @db.VarChar(60)
-  isPaid              Boolean   @default(false) @map("is_paid")
-  paidAt              DateTime? @map("paid_at")
-  status              String    @default("commandée") @db.VarChar(30)
-  tableId             Int?      @map("table_id")
-  serverId            Int?      @map("server_id")
-  createdBy           Int?      @map("created_by")
-  cashSessionId       Int?      @map("cash_session_id")
-  createdAt           DateTime  @default(now()) @map("created_at")
-  preparedAt          DateTime? @map("prepared_at")
-  readyAt             DateTime? @map("ready_at")
-  servedAt            DateTime? @map("served_at")
-  cancelledAt         DateTime? @map("cancelled_at")
-  cancelledBy         Int?      @map("cancelled_by")
-  cancellationReason  String?   @map("cancellation_reason") @db.Text
-  isRefunded          Boolean   @default(false) @map("is_refunded")
-  refundedAt          DateTime? @map("refunded_at")
-  refundedBy          Int?      @map("refunded_by")
-  refundReason        String?   @map("refund_reason") @db.Text
-  isSynced            Boolean   @default(false) @map("is_synced")
+  depositApplied       Int       @default(0) @map("deposit_applied")
+  paymentMethod        String?   @map("payment_method") @db.VarChar(20)
+  paymentDetails       Json?     @map("payment_details")
+  mobileMoneyProvider  String?   @map("mobile_money_provider") @db.VarChar(20)
+  cashGiven            Int?      @map("cash_given")
+  changeReturned       Int?      @map("change_returned")
+  channel              String    @default("sur_place") @db.VarChar(20)
+  deliveryPlatform     String?   @map("delivery_platform") @db.VarChar(20)
+  customerName         String?   @map("customer_name") @db.VarChar(100)
+  customerPhone        String?   @map("customer_phone") @db.VarChar(30)
+  customerAccountId    Int?      @map("customer_account_id")
+  deliveryAddress      String?   @map("delivery_address") @db.VarChar(300)
+  deliveryCity         String?   @map("delivery_city") @db.VarChar(100)
+  deliveryInstructions String?   @map("delivery_instructions") @db.VarChar(500)
+  deliveryStartedAt    DateTime? @map("delivery_started_at")
+  deliveredAt          DateTime? @map("delivered_at")
+  taxRate              Float     @default(0) @map("tax_rate")
+  taxAmount            Int       @default(0) @map("tax_amount")
+  tipAmount            Int       @default(0) @map("tip_amount")
+  tipMethod            String?   @map("tip_method") @db.VarChar(20)
+  promotionId          Int?      @map("promotion_id")
+  promoLabel           String?   @map("promo_label") @db.VarChar(60)
+  isPaid               Boolean   @default(false) @map("is_paid")
+  paidAt               DateTime? @map("paid_at")
+  status               String    @default("commandée") @db.VarChar(30)
+  tableId              Int?      @map("table_id")
+  serverId             Int?      @map("server_id")
+  createdBy            Int?      @map("created_by")
+  cashSessionId        Int?      @map("cash_session_id")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  preparedAt           DateTime? @map("prepared_at")
+  readyAt              DateTime? @map("ready_at")
+  servedAt             DateTime? @map("served_at")
+  cancelledAt          DateTime? @map("cancelled_at")
+  cancelledBy          Int?      @map("cancelled_by")
+  cancellationReason   String?   @map("cancellation_reason") @db.Text
+  isRefunded           Boolean   @default(false) @map("is_refunded")
+  refundedAt           DateTime? @map("refunded_at")
+  refundedBy           Int?      @map("refunded_by")
+  refundReason         String?   @map("refund_reason") @db.Text
+  isSynced             Boolean   @default(false) @map("is_synced")
   // Clé d'idempotence générée côté client pour les commandes hors-ligne (UUID). Permet de
   // dédupliquer les rejeux de sync (réponse perdue) : un même clientId ne crée qu'une commande.
-  clientId            String?   @unique @map("client_id") @db.VarChar(64)
-  restaurantId        Int?      @map("restaurant_id")
+  clientId             String?   @unique @map("client_id") @db.VarChar(64)
+  restaurantId         Int?      @map("restaurant_id")
 
-  creator        User?           @relation("CreatedOrders", fields: [createdBy], references: [id])
-  server         User?           @relation("ServerOrders", fields: [serverId], references: [id])
-  canceller      User?           @relation("CancelledOrders", fields: [cancelledBy], references: [id])
-  refunder       User?           @relation("RefundedOrders", fields: [refundedBy], references: [id])
-  table          Table?          @relation(fields: [tableId], references: [id])
-  cashSession    CashSession?    @relation(fields: [cashSessionId], references: [id])
-  promotion      Promotion?      @relation(fields: [promotionId], references: [id])
-  items          OrderItem[]
-  stockMovements StockMovement[]
-  notifications  Notification[]
-  payments       OrderPayment[]
-  restaurant     Restaurant?     @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  creator         User?           @relation("CreatedOrders", fields: [createdBy], references: [id])
+  server          User?           @relation("ServerOrders", fields: [serverId], references: [id])
+  canceller       User?           @relation("CancelledOrders", fields: [cancelledBy], references: [id])
+  refunder        User?           @relation("RefundedOrders", fields: [refundedBy], references: [id])
+  table           Table?          @relation(fields: [tableId], references: [id])
+  cashSession     CashSession?    @relation(fields: [cashSessionId], references: [id])
+  promotion       Promotion?      @relation(fields: [promotionId], references: [id])
+  items           OrderItem[]
+  stockMovements  StockMovement[]
+  notifications   Notification[]
+  payments        OrderPayment[]
+  restaurant      Restaurant?     @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  customerAccount Customer?       @relation(fields: [customerAccountId], references: [id], onDelete: SetNull)
 
   @@unique([restaurantId, orderNumber])
   @@index([status], map: "idx_orders_status")
@@ -372,6 +433,7 @@ model Order {
   @@index([tableId], map: "idx_orders_table")
   @@index([cashSessionId], map: "idx_orders_cash_session")
   @@index([restaurantId], map: "idx_orders_restaurant")
+  @@index([customerAccountId], map: "idx_orders_customer_account")
   @@map("orders")
 }
 
@@ -469,15 +531,15 @@ model AppSetting {
 }
 
 model Table {
-  id            Int      @id @default(autoincrement())
-  name          String   @db.VarChar(50)
-  capacity      Int      @default(4)
-  billRequested Boolean  @default(false) @map("bill_requested")
+  id               Int      @id @default(autoincrement())
+  name             String   @db.VarChar(50)
+  capacity         Int      @default(4)
+  billRequested    Boolean  @default(false) @map("bill_requested")
   // Occupation posée à la main (clients installés sans commande) : le statut dérivé des commandes
   // prime toujours ; ce flag ne joue que si la table n'a aucune commande active.
-  manuallyOccupied Boolean @default(false) @map("manually_occupied")
-  createdAt     DateTime @default(now()) @map("created_at")
-  restaurantId  Int?     @map("restaurant_id")
+  manuallyOccupied Boolean  @default(false) @map("manually_occupied")
+  createdAt        DateTime @default(now()) @map("created_at")
+  restaurantId     Int?     @map("restaurant_id")
 
   orders       Order[]
   reservations Reservation[]
@@ -776,7 +838,7 @@ model BudgetLine {
   posteId     Int     @map("poste_id")
   label       String  @db.VarChar(120) // produit / désignation de la ligne
   stockItemId Int?    @map("stock_item_id") // lien optionnel vers l'article de stock
-  quantity    Float?  // quantité prévue (optionnelle)
+  quantity    Float? // quantité prévue (optionnelle)
   unit        String? @db.VarChar(20)
   unitPrice   Int?    @map("unit_price") // prix unitaire prévu (FCFA)
   amount      Int     @default(0) // montant de la ligne (FCFA)
@@ -792,21 +854,21 @@ model BudgetLine {
 // Article de blog ou success story — contenu plateforme, non scopé par tenant.
 // Géré par le super-admin, lu publiquement.
 model Article {
-  id          Int       @id @default(autoincrement())
-  type        String    @default("blog") @db.VarChar(20)   // 'blog' | 'success_story'
-  title       String    @db.VarChar(200)
-  slug        String    @unique @db.VarChar(220)
-  excerpt     String?   @db.Text
-  content     String    @db.Text                            // markdown
-  coverUrl    String?   @map("cover_url") @db.Text          // data URL OU URL https externe
-  category    String?   @db.VarChar(50)                     // pour blog : gestion/marketing/strategie/cuisine-africaine...
-  authorName  String?   @map("author_name") @db.VarChar(100)
-  featuredName String?  @map("featured_name") @db.VarChar(120) // success story : nom du resto/personne
-  status      String    @default("draft") @db.VarChar(20)   // 'draft' | 'published'
-  publishedAt DateTime? @map("published_at")
-  createdBy   Int?      @map("created_by")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  id           Int       @id @default(autoincrement())
+  type         String    @default("blog") @db.VarChar(20) // 'blog' | 'success_story'
+  title        String    @db.VarChar(200)
+  slug         String    @unique @db.VarChar(220)
+  excerpt      String?   @db.Text
+  content      String    @db.Text // markdown
+  coverUrl     String?   @map("cover_url") @db.Text // data URL OU URL https externe
+  category     String?   @db.VarChar(50) // pour blog : gestion/marketing/strategie/cuisine-africaine...
+  authorName   String?   @map("author_name") @db.VarChar(100)
+  featuredName String?   @map("featured_name") @db.VarChar(120) // success story : nom du resto/personne
+  status       String    @default("draft") @db.VarChar(20) // 'draft' | 'published'
+  publishedAt  DateTime? @map("published_at")
+  createdBy    Int?      @map("created_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
   creator User? @relation("ArticleCreator", fields: [createdBy], references: [id], onDelete: SetNull)
 

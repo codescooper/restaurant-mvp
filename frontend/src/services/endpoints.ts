@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { api } from './api';
 import {
   AuthResponse,
@@ -584,6 +585,42 @@ export interface PublicDish {
   imageUrl: string | null;
   category: string;
   available: boolean;
+  variants: { id: number; name: string; price: number | null; available: boolean }[];
+}
+
+export interface CustomerAddress {
+  id: number;
+  label: string;
+  address: string;
+  city: string | null;
+  instructions: string | null;
+  isDefault: boolean;
+}
+
+export interface PublicCustomer {
+  id: number;
+  displayName: string;
+  email: string;
+  phone: string;
+  addresses: CustomerAddress[];
+}
+
+export interface CustomerOrder {
+  id: number;
+  orderNumber: string;
+  status: 'commandée' | 'en_cours' | 'prête' | 'en_livraison' | 'livrée' | 'annulée';
+  total: number;
+  finalTotal: number;
+  isPaid: boolean;
+  createdAt: string;
+  preparedAt: string | null;
+  readyAt: string | null;
+  deliveryStartedAt: string | null;
+  deliveredAt: string | null;
+  deliveryAddress: string | null;
+  deliveryCity: string | null;
+  deliveryInstructions: string | null;
+  items: { id: number; dishName: string; variantName: string | null; quantity: number; subtotal: number; notes: string | null }[];
 }
 
 export interface PublicRestaurant {
@@ -604,6 +641,29 @@ export interface PublicRestaurant {
 export const publicRestaurantApi = {
   get: (slug: string) =>
     api.get(`/public/restaurants/${slug}`).then((r) => r.data.data as PublicRestaurant),
+};
+
+const customerHttp = axios.create({ baseURL: import.meta.env.VITE_API_URL });
+const customerTokenKey = (slug: string) => `restoflow:customer:${slug}`;
+const customerHeaders = (slug: string) => ({ 'x-customer-token': localStorage.getItem(customerTokenKey(slug)) ?? '' });
+
+export const customerApi = {
+  tokenKey: customerTokenKey,
+  register: (slug: string, data: { displayName: string; email: string; phone: string; password: string }) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/register`, data).then((r) => r.data.data as { token: string; customer: PublicCustomer }),
+  login: (slug: string, data: { email: string; password: string }) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/login`, data).then((r) => r.data.data as { token: string; customer: PublicCustomer }),
+  me: (slug: string) =>
+    customerHttp.get(`/public/restaurants/${slug}/customers/me`, { headers: customerHeaders(slug) }).then((r) => r.data.data as PublicCustomer),
+  orders: (slug: string) =>
+    customerHttp.get(`/public/restaurants/${slug}/orders`, { headers: customerHeaders(slug) }).then((r) => r.data.data as CustomerOrder[]),
+  createOrder: (slug: string, data: {
+    items: { dishId: number; variantId?: number; customPrice?: number; quantity: number; notes?: string }[];
+    addressId?: number;
+    address?: { label?: string; address: string; city?: string; instructions?: string };
+    saveAddress?: boolean;
+    notes?: string;
+  }) => customerHttp.post(`/public/restaurants/${slug}/orders`, data, { headers: customerHeaders(slug) }).then((r) => r.data.data as CustomerOrder),
 };
 
 export const settingsApi = {

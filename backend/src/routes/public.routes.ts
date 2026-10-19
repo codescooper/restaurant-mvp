@@ -1,12 +1,29 @@
 import { Router } from 'express';
 import { validate } from '../middlewares/validate';
-import { acceptInvitationSchema, publicArticleQuerySchema } from '../validators/schemas';
+import {
+  acceptInvitationSchema,
+  publicArticleQuerySchema,
+  customerRegisterSchema,
+  customerLoginSchema,
+  customerAddressCreateSchema,
+  publicOrderSchema,
+} from '../validators/schemas';
 import {
   peekInvitationController,
   acceptInvitationController,
 } from '../controllers/invitation.controller';
-import { acceptInviteLimiter, publicReadLimiter } from '../middlewares/rateLimit';
+import { acceptInviteLimiter, publicReadLimiter, publicWriteLimiter } from '../middlewares/rateLimit';
 import { getPublicRestaurantController } from '../controllers/public-restaurant.controller';
+import { authenticateCustomer } from '../middlewares/customer-auth';
+import {
+  registerCustomerController,
+  loginCustomerController,
+  getCustomerController,
+  addCustomerAddressController,
+  createPublicOrderController,
+  listCustomerOrdersController,
+  getCustomerOrderController,
+} from '../controllers/customer.controller';
 import {
   listPublicController,
   getPublicBySlugController,
@@ -20,6 +37,13 @@ router.post('/invitations/:token/accept', acceptInviteLimiter, validate(acceptIn
 
 // Page publique restaurant (P2c) — menu + branding, réservé aux restos actifs.
 router.get('/restaurants/:slug', publicReadLimiter, getPublicRestaurantController);
+router.post('/restaurants/:slug/customers/register', publicWriteLimiter, validate(customerRegisterSchema), registerCustomerController);
+router.post('/restaurants/:slug/customers/login', publicWriteLimiter, validate(customerLoginSchema), loginCustomerController);
+router.get('/restaurants/:slug/customers/me', publicReadLimiter, authenticateCustomer, getCustomerController);
+router.post('/restaurants/:slug/customers/addresses', publicWriteLimiter, authenticateCustomer, validate(customerAddressCreateSchema), addCustomerAddressController);
+router.post('/restaurants/:slug/orders', publicWriteLimiter, authenticateCustomer, validate(publicOrderSchema), createPublicOrderController);
+router.get('/restaurants/:slug/orders', publicReadLimiter, authenticateCustomer, listCustomerOrdersController);
+router.get('/restaurants/:slug/orders/:orderId', publicReadLimiter, authenticateCustomer, getCustomerOrderController);
 
 // Blog & success stories — contenu plateforme public.
 router.get('/articles', publicReadLimiter, validate(publicArticleQuerySchema, 'query'), listPublicController);

@@ -13,7 +13,14 @@ export async function getPublicRestaurant(slug: string) {
   // Plats actifs + ingrédients (pour calcul dispo) + stock courant.
   const dishes = await basePrisma.dish.findMany({
     where: { restaurantId: restaurant.id, isActive: true },
-    include: { ingredients: { include: { stockItem: { select: { quantity: true } } } } },
+    include: {
+      ingredients: { include: { stockItem: { select: { quantity: true } } } },
+      variants: {
+        where: { isActive: true },
+        include: { ingredients: { include: { stockItem: { select: { quantity: true } } } } },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      },
+    },
     orderBy: [{ category: 'asc' }, { name: 'asc' }],
   });
 
@@ -33,6 +40,13 @@ export async function getPublicRestaurant(slug: string) {
       imageUrl: d.imageUrl,
       category: d.category ?? 'Autres',
       available,
+      variants: d.variants.map((variant) => ({
+        id: variant.id,
+        name: variant.name,
+        price: variant.price,
+        available: variant.ingredients.length === 0
+          || variant.ingredients.every((ing) => ing.stockItem.quantity >= ing.quantityNeeded),
+      })),
     };
   });
 

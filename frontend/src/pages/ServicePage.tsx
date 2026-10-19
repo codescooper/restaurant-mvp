@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BellRing, Clock, CheckCircle, UtensilsCrossed } from 'lucide-react';
+import { BellRing, Clock, CheckCircle, Truck, UtensilsCrossed } from 'lucide-react';
 import { useWebSocket } from '../contexts/WebSocketContext';
 import { orderApi } from '../services/endpoints';
 import { Order, OrderStatus } from '../types';
@@ -12,7 +12,7 @@ export default function ServicePage() {
 
   useEffect(() => {
     orderApi
-      .list(['prête'])
+      .list(['prête', 'en_livraison'])
       .then(setOrders)
       .catch(() => setOrders([]));
   }, []);
@@ -29,15 +29,15 @@ export default function ServicePage() {
     const onReady = (d: { orderId: number }) => {
       // Récupère la commande complète et l'ajoute si pas déjà présente.
       orderApi
-        .list(['prête'])
+        .list(['prête', 'en_livraison'])
         .then(setOrders)
         .catch(() => {});
       void d;
     };
     const onStatusChanged = (d: { orderId: number; newStatus: OrderStatus }) => {
-      if (d.newStatus !== 'prête') {
-        setOrders((prev) => prev.filter((o) => o.id !== d.orderId));
-      }
+      setOrders((prev) => ['prête', 'en_livraison'].includes(d.newStatus)
+        ? prev.map((o) => o.id === d.orderId ? { ...o, status: d.newStatus } : o)
+        : prev.filter((o) => o.id !== d.orderId));
     };
 
     socket.on('order_ready', onReady);
@@ -48,13 +48,18 @@ export default function ServicePage() {
     };
   }, [socket]);
 
-  const markServed = async (order: Order) => {
-    setOrders((prev) => prev.filter((o) => o.id !== order.id));
+  const advance = async (order: Order) => {
+    const delivery = order.channel === 'livraison';
+    const next: OrderStatus = delivery
+      ? (order.status === 'prête' ? 'en_livraison' : 'livrée')
+      : 'servie';
+    if (next === 'en_livraison') setOrders((prev) => prev.map((o) => o.id === order.id ? { ...o, status: next } : o));
+    else setOrders((prev) => prev.filter((o) => o.id !== order.id));
     try {
-      await orderApi.updateStatus(order.id, 'servie');
+      await orderApi.updateStatus(order.id, next);
     } catch {
       // remettre dans la liste en cas d'échec
-      orderApi.list(['prête']).then(setOrders).catch(() => {});
+      orderApi.list(['prête', 'en_livraison']).then(setOrders).catch(() => {});
     }
   };
 
@@ -67,7 +72,7 @@ export default function ServicePage() {
           </span>
           <div>
             <h1 className="text-xl font-bold">Service</h1>
-            <p className="text-sm text-neutral-400">Commandes prêtes à servir</p>
+            <p className="text-sm text-neutral-400">Service en salle et livraisons</p>
           </div>
           <span className="ml-auto bg-white/5 ring-1 ring-white/10 px-3 py-1 rounded-full font-bold">{orders.length}</span>
         </div>
@@ -81,10 +86,11 @@ export default function ServicePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {orders.map((order) => (
               <div key={order.id} className="bg-neutral-950 border border-neutral-800 ring-1 ring-white/5 rounded-2xl overflow-hidden">
-                <div className="bg-emerald-600 text-white p-3 flex justify-between items-center">
+                <div className={`${order.status === 'en_livraison' ? 'bg-sky-600' : 'bg-emerald-600'} text-white p-3 flex justify-between items-center`}>
                   <span className="text-lg font-bold">{order.orderNumber}</span>
                   <span className="flex items-center gap-1 text-sm">
-                    <CheckCircle className="w-4 h-4" /> Prête
+                    {order.status === 'en_livraison' ? <Truck className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
+                    {order.status === 'en_livraison' ? 'En livraison' : 'Prête'}
                   </span>
                 </div>
                 <div className="p-3">
@@ -104,11 +110,20 @@ export default function ServicePage() {
                     <span className="text-neutral-200">Total</span>
                     <span className="text-gold-400">{formatFCFA(order.finalTotal)}</span>
                   </div>
+                  {order.channel === 'livraison' && (
+                    <div className="mb-3 border border-neutral-800 bg-neutral-900 p-3 text-sm">
+                      <p className="font-semibold text-neutral-100">{order.customerName} · {order.customerPhone}</p>
+                      <p className="mt-1 text-neutral-400">{order.deliveryAddress}{order.deliveryCity ? `, ${order.deliveryCity}` : ''}</p>
+                      {order.deliveryInstructions && <p className="mt-1 text-xs text-neutral-500">{order.deliveryInstructions}</p>}
+                    </div>
+                  )}
                   <button
-                    onClick={() => markServed(order)}
+                    onClick={() => advance(order)}
                     className="w-full bg-gold-400 hover:bg-gold-300 text-black py-2.5 rounded-xl font-bold transition"
                   >
-                    Marquer comme servie
+                    {order.channel === 'livraison'
+                      ? (order.status === 'prête' ? 'Démarrer la livraison' : 'Marquer livrée')
+                      : 'Marquer comme servie'}
                   </button>
                 </div>
               </div>

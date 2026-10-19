@@ -474,8 +474,48 @@ export const brandingSchema = z.object({
   whatsapp: z.string().max(30).regex(/^[\d\s+().-]*$/, 'Numéro invalide (chiffres, espaces, + - ( ) uniquement)').optional(),
 });
 
+const customerAddressSchema = z.object({
+  label: z.string().min(1).max(50).optional(),
+  address: z.string().min(5).max(300),
+  city: z.string().max(100).optional(),
+  instructions: z.string().max(500).optional(),
+});
+
+export const customerRegisterSchema = z.object({
+  displayName: z.string().min(2).max(100),
+  email: z.string().email().max(190),
+  phone: z.string().min(6).max(30),
+  password: z.string().min(6, 'Au moins 6 caractères').max(100),
+  address: customerAddressSchema.optional(),
+});
+
+export const customerLoginSchema = z.object({
+  email: z.string().email().max(190),
+  password: z.string().min(1).max(100),
+});
+
+export const customerAddressCreateSchema = customerAddressSchema;
+
+export const publicOrderSchema = z.object({
+  items: z.array(z.object({
+    dishId: z.number().int().positive(),
+    variantId: z.number().int().positive().optional(),
+    customPrice: z.number().int().positive().optional(),
+    quantity: z.number().int().positive().max(50),
+    notes: z.string().max(255).optional(),
+  })).min(1).max(50),
+  addressId: z.number().int().positive().optional(),
+  address: customerAddressSchema.optional(),
+  saveAddress: z.boolean().optional(),
+  couponCode: z.string().max(30).optional(),
+  notes: z.string().max(500).optional(),
+}).refine((d) => !!d.addressId || !!d.address, {
+  message: 'Adresse de livraison requise',
+  path: ['address'],
+});
+
 export const updateStatusSchema = z.object({
-  status: z.enum(['en_cours', 'prête', 'servie']),
+  status: z.enum(['en_cours', 'prête', 'servie', 'en_livraison', 'livrée']),
 });
 
 export const cancelOrderSchema = z.object({
