@@ -46,6 +46,7 @@ export const ErrorCodes = {
   ADMIN_005: 'Seul un restaurant en attente peut être refusé',
   AUTH_008: 'Restaurant non actif',
   AUTH_009: 'Accès en lecture seule : action non autorisée',
+  AUTH_010: 'Période d\'essai ou abonnement expiré',
   RESTAURANT_001: 'Restaurant introuvable',
   PUBLIC_001: 'Restaurant introuvable ou indisponible',
   PUBLIC_002: 'Trop de requêtes, réessayez dans un instant',

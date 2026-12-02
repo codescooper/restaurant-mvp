@@ -1,11 +1,12 @@
 import { basePrisma } from '../config/prisma';
 import { AppError } from '../utils/errors';
 import { getBrandingFor } from './settings.service';
+import { hasRestaurantAccess } from '../utils/restaurant-access';
 
 export async function getPublicRestaurant(slug: string) {
   const restaurant = await basePrisma.restaurant.findUnique({ where: { slug } });
   // Page publique disponible UNIQUEMENT pour un resto actif.
-  if (!restaurant || restaurant.status !== 'active') {
+  if (!restaurant || restaurant.status !== 'active' || !hasRestaurantAccess(restaurant)) {
     throw new AppError(404, 'PUBLIC_001', 'Restaurant introuvable ou indisponible');
   }
   const branding = await getBrandingFor(restaurant.id);

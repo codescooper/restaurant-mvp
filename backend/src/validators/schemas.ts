@@ -591,6 +591,10 @@ export const adminListQuerySchema = z.object({
   status: z.enum(['pending', 'active', 'suspended', 'rejected']).optional(),
 });
 
+export const renewSubscriptionSchema = z.object({
+  months: z.coerce.number().int().min(1).max(24).default(1),
+});
+
 // --- Articles (blog & success stories) ---
 const ARTICLE_TYPES = ['blog', 'success_story'] as const;
 

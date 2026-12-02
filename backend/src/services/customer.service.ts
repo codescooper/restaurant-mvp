@@ -5,12 +5,15 @@ import { runWithTenant } from '../config/tenant-context';
 import { hashCustomerToken } from '../middlewares/customer-auth';
 import { AppError } from '../utils/errors';
 import { createOrder, OrderItemInput } from './order.service';
+import { hasRestaurantAccess } from '../utils/restaurant-access';
 
 type AddressInput = { label?: string; address: string; city?: string; instructions?: string };
 
 async function activeRestaurant(slug: string) {
   const restaurant = await basePrisma.restaurant.findUnique({ where: { slug } });
-  if (!restaurant || restaurant.status !== 'active') throw new AppError(404, 'PUBLIC_001');
+  if (!restaurant || restaurant.status !== 'active' || !hasRestaurantAccess(restaurant)) {
+    throw new AppError(404, 'PUBLIC_001');
+  }
   return restaurant;
 }
 

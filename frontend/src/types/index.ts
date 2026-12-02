@@ -42,6 +42,8 @@ export interface CurrentRestaurant {
   status: RestaurantStatus;
   rejectedReason?: string | null;
   suspendedReason?: string | null;
+  trialEndsAt?: string | null;
+  subscriptionEndsAt?: string | null;
 }
 
 export interface Invitation {
@@ -69,6 +71,8 @@ export interface AdminRestaurantRow {
   rejectedReason?: string | null;
   suspendedAt?: string | null;
   suspendedReason?: string | null;
+  trialEndsAt?: string | null;
+  subscriptionEndsAt?: string | null;
   _count: { dishes: number; tables: number; memberships: number; invitations: number };
   memberships: { user: { email: string; displayName: string | null } }[];
 }
