@@ -143,7 +143,6 @@ export default function AdminPage() {
     if (tab === 'journal') loadAudit();
     // Rafraîchit le stock en revenant sur l'onglet (un achat fait dans Fournisseurs l'a modifié).
     if (tab === 'stock') loadStock();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
   const openSessionDetail = async (id: number) => {

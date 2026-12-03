@@ -91,7 +91,7 @@ function parseInline(raw: string, keyPrefix: string): InlineNode[] {
 
 function renderLineWithBreaks(line: string, keyPrefix: string): React.ReactNode {
   // On split sur les double-espaces + \n ou simplement sur \n (sauts forcés)
-  const parts = line.split(/  \n|\n/);
+  const parts = line.split(/ {2}\n|\n/);
   const result: React.ReactNode[] = [];
   parts.forEach((part, i) => {
     result.push(...parseInline(part, `${keyPrefix}-${i}`));

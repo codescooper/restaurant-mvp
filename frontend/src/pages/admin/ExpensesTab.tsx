@@ -90,7 +90,6 @@ export default function ExpensesTab() {
 
   useEffect(() => {
     load(filter);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter]);
 
   const total = useMemo(() => expenses.reduce((s, e) => s + e.amount, 0), [expenses]);

@@ -38,7 +38,7 @@ export default function SignupPage() {
         localStorage.setItem('refreshToken', res.refreshToken);
         localStorage.setItem('activeRestaurantId', String(res.memberships[0].restaurantId));
         window.location.href = '/dashboard';   // hard refresh -> AuthContext recharge tout
-      } catch (storageErr) {
+      } catch {
         setError('Impossible de sauvegarder votre session (mode privé ?). Réessayez ou utilisez un autre navigateur.');
         setLoading(false);
       }

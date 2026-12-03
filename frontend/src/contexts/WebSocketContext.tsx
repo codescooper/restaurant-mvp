@@ -40,6 +40,8 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       disconnectSocket();
     };
     // Reconnexion quand l'identité de l'utilisateur OU le restaurant actif change (nouveau token scopé).
+    // Volontaire : ne pas reconnecter à chaque rafraîchissement de l'objet currentUser.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id, activeRestaurantId]);
 
   return (
