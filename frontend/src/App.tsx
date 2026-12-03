@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { WebSocketProvider } from './contexts/WebSocketContext';
 import { NotificationProvider } from './contexts/NotificationContext';
@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { UpdateBanner } from './components/UpdateBanner';
 import { useAuth } from './contexts/AuthContext';
+import { syncCanonicalUrl } from './utils/seo';
 
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const BlogListPage = lazy(() => import('./pages/BlogListPage'));
@@ -55,6 +56,13 @@ function SimpleMessage({ title, message }: { title: string; message: string }) {
 }
 
 
+// URL canonique propre à chaque page (sinon toutes les pages se déclarent doublons de l'accueil).
+function CanonicalUrlSync() {
+  const { pathname } = useLocation();
+  useEffect(() => { syncCanonicalUrl(pathname); }, [pathname]);
+  return null;
+}
+
 export default function App() {
   return (
     <>
@@ -64,6 +72,7 @@ export default function App() {
         <WebSocketProvider>
           <NotificationProvider>
             <BrowserRouter>
+            <CanonicalUrlSync />
             <Suspense fallback={<Loading />}>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
