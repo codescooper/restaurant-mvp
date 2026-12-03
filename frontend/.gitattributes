@@ -1,0 +1,2 @@
+# patch-package : le patch doit garder des fins de ligne LF, sinon il ne s’applique plus.
+patches/*.patch text eol=lf
