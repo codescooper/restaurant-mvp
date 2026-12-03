@@ -169,8 +169,9 @@ describe('Commandes publiques avec compte client', () => {
 });
 
 describe('Mot de passe client oublié (relais par le restaurant)', () => {
+  // Mot de passe des comptes d'équipe créés par resetAndSeedTwoRestaurants (base de test uniquement).
   const staffToken = async (email: string) =>
-    (await request(app).post('/api/auth/login').send({ email, password: 'pass123' })).body.data.accessToken as string;
+    (await request(app).post('/api/auth/login').send({ email, password: 'pass123' })).body.data.accessToken as string; // ggignore
 
   it('demande → lien envoyé par l’équipe → nouveau mot de passe, anciennes sessions révoquées', async () => {
     // Session ouverte avant la réinitialisation : elle doit être révoquée ensuite.
