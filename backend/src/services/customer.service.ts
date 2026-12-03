@@ -179,6 +179,40 @@ export async function countOtherSessions(customerId: number, currentSessionId: n
   return { others };
 }
 
+// ─── Suppression du compte ───────────────────────────────────────────────────
+
+const FINISHED_ORDER_STATUSES = ['livrée', 'servie', 'annulée'];
+
+/**
+ * Supprime le compte du client (adresses et sessions partent en cascade).
+ * Les commandes restent pour la comptabilité du restaurant, mais sans données
+ * personnelles : nom remplacé, téléphone et adresse de livraison effacés.
+ */
+export async function deleteCustomerAccount(customerId: number, restaurantId: number, password: string) {
+  const customer = await basePrisma.customer.findFirst({ where: { id: customerId, restaurantId } });
+  if (!customer) throw new AppError(404, 'CUSTOMER_001');
+  if (!(await bcrypt.compare(password, customer.passwordHash))) throw new AppError(400, 'CUSTOMER_006');
+
+  // Le restaurant a besoin du téléphone et de l'adresse pour livrer une commande en cours.
+  const inProgress = await basePrisma.order.count({
+    where: { customerAccountId: customerId, restaurantId, status: { notIn: FINISHED_ORDER_STATUSES } },
+  });
+  if (inProgress > 0) throw new AppError(409, 'CUSTOMER_007');
+
+  await basePrisma.$transaction([
+    basePrisma.order.updateMany({
+      where: { customerAccountId: customerId, restaurantId },
+      data: {
+        customerName: 'Client supprimé', customerPhone: null,
+        deliveryAddress: null, deliveryCity: null, deliveryInstructions: null,
+        customerAccountId: null,
+      },
+    }),
+    basePrisma.customer.delete({ where: { id: customerId } }),
+  ]);
+  return { deleted: true };
+}
+
 // ─── Réinitialisation du mot de passe (relayée par le restaurant) ────────────
 // Pas d'e-mail ni de SMS : le client demande, l'équipe voit la demande et envoie
 // un lien à usage unique sur le WhatsApp du numéro enregistré dans le compte.

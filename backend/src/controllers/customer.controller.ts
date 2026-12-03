@@ -53,6 +53,11 @@ export const revokeOtherSessionsController = asyncHandler(async (req, res) => {
   sendSuccess(res, await customerService.revokeOtherSessions(customer.id, customer.sessionId));
 });
 
+export const deleteCustomerAccountController = asyncHandler(async (req, res) => {
+  const customer = customerFrom(req);
+  sendSuccess(res, await customerService.deleteCustomerAccount(customer.id, customer.restaurantId, req.body.password));
+});
+
 // ─── Mot de passe oublié ─────────────────────────────────────────────────────
 
 export const requestPasswordResetController = asyncHandler(async (req, res) => {

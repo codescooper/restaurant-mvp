@@ -499,6 +499,10 @@ export const customerPasswordResetRequestSchema = z.object({
   identifier: z.string().trim().min(3).max(190),
 });
 
+export const customerDeleteAccountSchema = z.object({
+  password: z.string().min(1, 'Mot de passe requis').max(100),
+});
+
 export const customerPasswordResetSchema = z.object({
   token: z.string().regex(/^[a-f0-9]{64}$/, 'Lien invalide'),
   password: z.string().min(6, 'Au moins 6 caractères').max(100),

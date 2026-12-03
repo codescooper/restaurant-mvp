@@ -674,6 +674,9 @@ export const customerApi = {
     customerHttp.get(`/public/restaurants/${slug}/customers/sessions/others`, { headers: customerHeaders(slug) }).then((r) => r.data.data as { others: number }),
   revokeOtherSessions: (slug: string) =>
     customerHttp.delete(`/public/restaurants/${slug}/customers/sessions/others`, { headers: customerHeaders(slug) }).then((r) => r.data.data as { revoked: number }),
+  // Suppression définitive du compte (les commandes passées restent chez le restaurant, anonymisées).
+  deleteAccount: (slug: string, password: string) =>
+    customerHttp.delete(`/public/restaurants/${slug}/customers/me`, { headers: customerHeaders(slug), data: { password } }).then((r) => r.data.data as { deleted: boolean }),
   // Mot de passe oublié : la demande est relayée par l'équipe du restaurant (lien envoyé sur WhatsApp).
   requestPasswordReset: (slug: string, identifier: string) =>
     customerHttp.post(`/public/restaurants/${slug}/customers/password-reset-request`, { identifier }).then((r) => r.data.data as { requested: true }),
