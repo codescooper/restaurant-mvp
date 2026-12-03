@@ -154,3 +154,115 @@ export async function getCustomerOrder(customerId: number, restaurantId: number,
   if (!order) throw new AppError(404, 'ORDER_001');
   return order;
 }
+
+// ─── Réinitialisation du mot de passe (relayée par le restaurant) ────────────
+// Pas d'e-mail ni de SMS : le client demande, l'équipe voit la demande et envoie
+// un lien à usage unique sur le WhatsApp du numéro enregistré dans le compte.
+
+const RESET_LINK_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Toujours la même réponse, que le compte existe ou non (pas d'énumération de comptes). */
+export async function requestPasswordReset(slug: string, identifier: string) {
+  const restaurant = await activeRestaurant(slug);
+  const value = identifier.trim();
+  const byEmail = value.includes('@');
+  const digits = value.replace(/\D/g, '');
+  const candidates = byEmail
+    ? await basePrisma.customer.findMany({
+      where: { restaurantId: restaurant.id, email: value.toLowerCase(), isActive: true },
+      select: { id: true },
+    })
+    : digits.length >= 6
+      ? (await basePrisma.customer.findMany({
+        where: { restaurantId: restaurant.id, isActive: true },
+        select: { id: true, phone: true },
+      })).filter((c) => samePhone(c.phone, digits))
+      : [];
+  // Un numéro partagé par plusieurs comptes : on ne devine pas, l'équipe tranchera par e-mail.
+  if (candidates.length === 1) {
+    await basePrisma.customer.update({
+      where: { id: candidates[0].id },
+      data: { passwordResetRequestedAt: new Date() },
+    });
+  }
+  return { requested: true };
+}
+
+/** Compare deux numéros en ignorant espaces, « + » et indicatif ivoirien (225). */
+function samePhone(stored: string, digits: string) {
+  const norm = (d: string) => d.replace(/\D/g, '').replace(/^00/, '').replace(/^225(?=\d{10}$)/, '');
+  return norm(stored) === norm(digits);
+}
+
+export async function listPasswordResetRequests(restaurantId: number) {
+  return basePrisma.customer.findMany({
+    where: { restaurantId, passwordResetRequestedAt: { not: null } },
+    orderBy: { passwordResetRequestedAt: 'asc' },
+    select: {
+      id: true, displayName: true, email: true, phone: true,
+      passwordResetRequestedAt: true, passwordResetLinkSentAt: true, passwordResetExpiresAt: true,
+    },
+  });
+}
+
+/** Génère (ou régénère) le lien : l'ancien lien éventuel devient invalide. Le jeton n'est renvoyé qu'ici. */
+export async function issuePasswordResetLink(restaurantId: number, customerId: number) {
+  const customer = await basePrisma.customer.findFirst({
+    where: { id: customerId, restaurantId, passwordResetRequestedAt: { not: null } },
+    include: { restaurant: { select: { slug: true } } },
+  });
+  if (!customer) throw new AppError(404, 'CUSTOMER_005');
+  const token = randomBytes(32).toString('hex');
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + RESET_LINK_TTL_MS);
+  await basePrisma.customer.update({
+    where: { id: customer.id },
+    data: { passwordResetTokenHash: hashCustomerToken(token), passwordResetExpiresAt: expiresAt, passwordResetLinkSentAt: now },
+  });
+  return {
+    token,
+    expiresAt,
+    slug: customer.restaurant.slug,
+    customer: { id: customer.id, displayName: customer.displayName, phone: customer.phone },
+  };
+}
+
+export async function dismissPasswordResetRequest(restaurantId: number, customerId: number) {
+  const { count } = await basePrisma.customer.updateMany({
+    where: { id: customerId, restaurantId },
+    data: clearReset,
+  });
+  if (!count) throw new AppError(404, 'CUSTOMER_001');
+  return { dismissed: true };
+}
+
+const clearReset = {
+  passwordResetRequestedAt: null,
+  passwordResetTokenHash: null,
+  passwordResetExpiresAt: null,
+  passwordResetLinkSentAt: null,
+};
+
+/** Applique le nouveau mot de passe, révoque toutes les sessions et ouvre une session neuve. */
+export async function resetPassword(slug: string, token: string, password: string) {
+  const restaurant = await activeRestaurant(slug);
+  const customer = await basePrisma.customer.findUnique({
+    where: { passwordResetTokenHash: hashCustomerToken(token) },
+    include: { addresses: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }] } },
+  });
+  if (
+    !customer
+    || customer.restaurantId !== restaurant.id
+    || !customer.isActive
+    || !customer.passwordResetExpiresAt
+    || customer.passwordResetExpiresAt <= new Date()
+  ) {
+    throw new AppError(400, 'CUSTOMER_004');
+  }
+  const passwordHash = await bcrypt.hash(password, 10);
+  await basePrisma.$transaction([
+    basePrisma.customer.update({ where: { id: customer.id }, data: { passwordHash, ...clearReset, lastLogin: new Date() } }),
+    basePrisma.customerSession.deleteMany({ where: { customerId: customer.id } }),
+  ]);
+  return { token: await createSession(customer.id), customer: publicCustomer(customer) };
+}

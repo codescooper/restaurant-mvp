@@ -5,6 +5,8 @@ import { customerApi, CustomerOrder, PublicCustomer, PublicDish, PublicRestauran
 import { getApiError } from '../services/api';
 import { formatFCFA } from '../utils/format';
 import { hexToRgbChannels, shade } from '../utils/color';
+import { readResetToken } from '../utils/phone';
+import { ForgotPasswordForm, ResetPasswordDialog } from '../components/public/CustomerPasswordReset';
 
 type Variant = PublicDish['variants'][number];
 type CartItem = { key: string; dish: PublicDish; variant?: Variant; customPrice?: number; quantity: number };
@@ -42,7 +44,7 @@ function DishCard({ dish, quantities, onAdd }: { dish: PublicDish; quantities: R
 }
 
 function AccountForm({ slug, onAuthenticated }: { slug: string; onAuthenticated: (customer: PublicCustomer) => void }) {
-  const [mode, setMode] = useState<'login' | 'register'>('register');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('register');
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const [form, setForm] = useState({ displayName: '', email: '', phone: '', password: '' });
   async function submit(e: FormEvent) {
@@ -50,9 +52,11 @@ function AccountForm({ slug, onAuthenticated }: { slug: string; onAuthenticated:
     try { const result = mode === 'register' ? await customerApi.register(slug, form) : await customerApi.login(slug, { email: form.email, password: form.password }); localStorage.setItem(customerApi.tokenKey(slug), result.token); onAuthenticated(result.customer); }
     catch (err) { setError(getApiError(err, 'Connexion impossible')); } finally { setBusy(false); }
   }
+  if (mode === 'forgot') return <ForgotPasswordForm slug={slug} onBack={() => setMode('login')} />;
   return <div className="space-y-4">
     <div className="grid grid-cols-2 border border-neutral-800 p-1"><button type="button" onClick={() => setMode('register')} className={`py-2 text-sm font-semibold ${mode === 'register' ? 'bg-gold-400 text-black' : 'text-neutral-400'}`}>Créer mon compte</button><button type="button" onClick={() => setMode('login')} className={`py-2 text-sm font-semibold ${mode === 'login' ? 'bg-gold-400 text-black' : 'text-neutral-400'}`}>Me connecter</button></div>
     <form onSubmit={submit} className="space-y-3">{mode === 'register' && <><input required placeholder="Nom et prénom" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} className="public-input" /><input required placeholder="Téléphone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="public-input" /></>}<input required placeholder="Adresse email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="public-input" /><input required minLength={6} placeholder="Mot de passe" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="public-input" />{error && <p className="text-sm text-red-400">{error}</p>}<button disabled={busy} className="w-full bg-gold-400 py-3 font-bold text-black disabled:opacity-50">{busy ? 'Patientez…' : mode === 'register' ? 'Créer et continuer' : 'Se connecter'}</button></form>
+    {mode === 'login' && <button type="button" onClick={() => setMode('forgot')} className="w-full text-center text-sm text-neutral-400 underline-offset-4 hover:text-gold-400 hover:underline">Mot de passe oublié ?</button>}
   </div>;
 }
 
@@ -91,6 +95,9 @@ export default function PublicRestaurantPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const [restaurant, setRestaurant] = useState<PublicRestaurant | null>(null); const [customer, setCustomer] = useState<PublicCustomer | null>(null);
   const [orders, setOrders] = useState<CustomerOrder[]>([]); const [cart, setCart] = useState<CartItem[]>([]); const [view, setView] = useState<'menu' | 'orders'>('menu');
+  // Lien de réinitialisation (#reset=…) : lu une fois puis retiré de l'adresse.
+  const [resetToken, setResetToken] = useState<string | null>(() => readResetToken(window.location.hash));
+  useEffect(() => { if (resetToken) window.history.replaceState(null, '', window.location.pathname + window.location.search); }, [resetToken]);
   const [cartOpen, setCartOpen] = useState(false); const [loading, setLoading] = useState(true); const [ordersLoading, setOrdersLoading] = useState(false); const [error, setError] = useState('');
   useEffect(() => { publicRestaurantApi.get(slug).then((data) => { setRestaurant(data); document.title = data.name; }).catch((err) => setError(getApiError(err, 'Restaurant indisponible'))).finally(() => setLoading(false)); if (localStorage.getItem(customerApi.tokenKey(slug))) customerApi.me(slug).then(setCustomer).catch(() => localStorage.removeItem(customerApi.tokenKey(slug))); }, [slug]);
   const refreshOrders = useCallback(async () => { if (!customer) return; setOrdersLoading(true); try { setOrders(await customerApi.orders(slug)); } finally { setOrdersLoading(false); } }, [customer, slug]);
@@ -107,5 +114,6 @@ export default function PublicRestaurantPage() {
     <nav className="sticky top-0 z-30 border-b border-neutral-800 bg-neutral-950/95 backdrop-blur"><div className="mx-auto flex max-w-5xl items-center justify-between px-4 sm:px-6"><div className="flex"><button onClick={() => setView('menu')} className={`border-b-2 px-4 py-4 text-sm font-semibold ${view === 'menu' ? 'border-gold-400 text-white' : 'border-transparent text-neutral-500'}`}>Menu</button><button onClick={() => setView('orders')} className={`border-b-2 px-4 py-4 text-sm font-semibold ${view === 'orders' ? 'border-gold-400 text-white' : 'border-transparent text-neutral-500'}`}>Mes commandes{orders.some((o) => !['livrée', 'annulée'].includes(o.status)) && <span className="ml-2 inline-block h-2 w-2 rounded-full bg-gold-400" />}</button></div>{customer ? <button onClick={logout} title="Se déconnecter" className="flex items-center gap-2 text-sm text-neutral-400"><span className="hidden sm:inline">{customer.displayName}</span><LogOut className="h-4 w-4" /></button> : <button onClick={() => setCartOpen(true)} className="flex items-center gap-2 text-sm text-neutral-400"><UserRound className="h-4 w-4" /><span className="hidden sm:inline">Connexion</span></button>}</div></nav>
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">{view === 'orders' ? <><button onClick={() => setView('menu')} className="mb-6 flex items-center gap-2 text-sm text-neutral-400"><ArrowLeft className="h-4 w-4" />Retour au menu</button>{customer ? <Orders orders={orders} loading={ordersLoading} /> : <div className="mx-auto max-w-md"><AccountForm slug={slug} onAuthenticated={setCustomer} /></div>}</> : <div className="space-y-10">{restaurant.menu.map(({ category, items }) => <section key={category}><div className="mb-4 flex items-center justify-between border-b border-neutral-800 pb-3"><h2 className="text-lg font-bold text-white">{category}</h2><span className="text-xs text-neutral-500">{items.length} plats</span></div><div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((dish) => <DishCard key={dish.id} dish={dish} quantities={quantities} onAdd={add} />)}</div></section>)}</div>}</main>
     {view === 'menu' && totalItems > 0 && <button onClick={() => setCartOpen(true)} className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md items-center justify-between bg-gold-400 px-5 py-4 font-bold text-black shadow-2xl"><span className="flex items-center gap-2"><ShoppingCart className="h-5 w-5" />{totalItems} article{totalItems > 1 ? 's' : ''}</span><span>{formatFCFA(total)}</span></button>}{cartOpen && <Checkout slug={slug} cart={cart} customer={customer} onCustomer={setCustomer} onClose={() => setCartOpen(false)} onQuantity={quantity} onOrdered={ordered} />}
+    {resetToken && <ResetPasswordDialog slug={slug} token={resetToken} onClose={() => setResetToken(null)} onDone={(c) => { setCustomer(c); setResetToken(null); setView('orders'); }} />}
   </div>;
 }

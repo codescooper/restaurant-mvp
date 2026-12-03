@@ -5,6 +5,8 @@ import {
   publicArticleQuerySchema,
   customerRegisterSchema,
   customerLoginSchema,
+  customerPasswordResetRequestSchema,
+  customerPasswordResetSchema,
   customerAddressCreateSchema,
   publicOrderSchema,
 } from '../validators/schemas';
@@ -23,6 +25,8 @@ import {
   createPublicOrderController,
   listCustomerOrdersController,
   getCustomerOrderController,
+  requestPasswordResetController,
+  resetPasswordController,
 } from '../controllers/customer.controller';
 import {
   listPublicController,
@@ -40,6 +44,9 @@ router.post('/invitations/:token/accept', acceptInviteLimiter, validate(acceptIn
 router.get('/restaurants/:slug', publicReadLimiter, getPublicRestaurantController);
 router.post('/restaurants/:slug/customers/register', publicWriteLimiter, validate(customerRegisterSchema), registerCustomerController);
 router.post('/restaurants/:slug/customers/login', publicWriteLimiter, validate(customerLoginSchema), loginCustomerController);
+// Mot de passe oublié : demande relayée par le restaurant, puis lien à usage unique.
+router.post('/restaurants/:slug/customers/password-reset-request', publicWriteLimiter, validate(customerPasswordResetRequestSchema), requestPasswordResetController);
+router.post('/restaurants/:slug/customers/password-reset', publicWriteLimiter, validate(customerPasswordResetSchema), resetPasswordController);
 router.get('/restaurants/:slug/customers/me', publicReadLimiter, authenticateCustomer, getCustomerController);
 router.post('/restaurants/:slug/customers/addresses', publicWriteLimiter, authenticateCustomer, validate(customerAddressCreateSchema), addCustomerAddressController);
 router.post('/restaurants/:slug/orders', publicWriteLimiter, authenticateCustomer, validate(publicOrderSchema), createPublicOrderController);

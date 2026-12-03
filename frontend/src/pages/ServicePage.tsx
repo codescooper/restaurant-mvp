@@ -4,6 +4,7 @@ import { useWebSocket } from '../contexts/WebSocketContext';
 import { orderApi } from '../services/endpoints';
 import { Order, OrderStatus } from '../types';
 import { formatFCFA, getElapsedTime } from '../utils/format';
+import { CustomerPasswordResets } from '../components/CustomerPasswordResets';
 
 export default function ServicePage() {
   const { socket } = useWebSocket();
@@ -76,6 +77,8 @@ export default function ServicePage() {
           </div>
           <span className="ml-auto bg-white/5 ring-1 ring-white/10 px-3 py-1 rounded-full font-bold">{orders.length}</span>
         </div>
+
+        <CustomerPasswordResets />
 
         {orders.length === 0 ? (
           <div className="text-center text-neutral-500 py-16">

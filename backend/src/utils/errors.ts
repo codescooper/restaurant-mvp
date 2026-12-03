@@ -53,6 +53,8 @@ export const ErrorCodes = {
   CUSTOMER_001: 'Compte client introuvable',
   CUSTOMER_002: 'Cette adresse email possède déjà un compte',
   CUSTOMER_003: 'Session client invalide ou expirée',
+  CUSTOMER_004: 'Lien de réinitialisation invalide ou expiré',
+  CUSTOMER_005: 'Aucune demande de réinitialisation en cours pour ce client',
   ARTICLE_001: 'Article introuvable',
   ARTICLE_002: 'Type ou statut invalide',
   CATALOG_001: 'Demande introuvable',

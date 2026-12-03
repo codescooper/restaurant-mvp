@@ -38,3 +38,31 @@ export const getCustomerOrderController = asyncHandler(async (req, res) => {
   const customer = customerFrom(req);
   sendSuccess(res, await customerService.getCustomerOrder(customer.id, customer.restaurantId, Number(req.params.orderId)));
 });
+
+// ─── Mot de passe oublié ─────────────────────────────────────────────────────
+
+export const requestPasswordResetController = asyncHandler(async (req, res) => {
+  sendSuccess(res, await customerService.requestPasswordReset(req.params.slug, req.body.identifier), 202);
+});
+
+export const resetPasswordController = asyncHandler(async (req, res) => {
+  sendSuccess(res, await customerService.resetPassword(req.params.slug, req.body.token, req.body.password));
+});
+
+// Côté équipe (tenant) : demandes en attente, génération du lien, abandon.
+const tenantId = (req: Express.Request) => {
+  if (!req.restaurantId) throw new AppError(401, 'AUTH_003');
+  return req.restaurantId;
+};
+
+export const listPasswordResetRequestsController = asyncHandler(async (req, res) => {
+  sendSuccess(res, await customerService.listPasswordResetRequests(tenantId(req)));
+});
+
+export const issuePasswordResetLinkController = asyncHandler(async (req, res) => {
+  sendSuccess(res, await customerService.issuePasswordResetLink(tenantId(req), Number(req.params.id)));
+});
+
+export const dismissPasswordResetRequestController = asyncHandler(async (req, res) => {
+  sendSuccess(res, await customerService.dismissPasswordResetRequest(tenantId(req), Number(req.params.id)));
+});

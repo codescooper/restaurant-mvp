@@ -23,10 +23,10 @@ model Restaurant {
   activatedAt        DateTime? @map("activated_at")
   trialEndsAt        DateTime? @map("trial_ends_at")
   subscriptionEndsAt DateTime? @map("subscription_ends_at")
-  rejectedAt      DateTime? @map("rejected_at")
-  rejectedReason  String?   @map("rejected_reason") @db.Text
-  suspendedAt     DateTime? @map("suspended_at")
-  suspendedReason String?   @map("suspended_reason") @db.Text
+  rejectedAt         DateTime? @map("rejected_at")
+  rejectedReason     String?   @map("rejected_reason") @db.Text
+  suspendedAt        DateTime? @map("suspended_at")
+  suspendedReason    String?   @map("suspended_reason") @db.Text
 
   memberships     Membership[]
   users           User[] // utilisateurs dont c'est le restaurant "principal" historique (nullable)
@@ -148,6 +148,13 @@ model Customer {
   isActive     Boolean   @default(true) @map("is_active")
   createdAt    DateTime  @default(now()) @map("created_at")
   lastLogin    DateTime? @map("last_login")
+
+  // Réinitialisation du mot de passe relayée par le restaurant (pas d'e-mail/SMS) :
+  // le client demande, l'équipe envoie un lien à usage unique sur son WhatsApp.
+  passwordResetRequestedAt DateTime? @map("password_reset_requested_at")
+  passwordResetTokenHash   String?   @unique @map("password_reset_token_hash") @db.VarChar(64)
+  passwordResetExpiresAt   DateTime? @map("password_reset_expires_at")
+  passwordResetLinkSentAt  DateTime? @map("password_reset_link_sent_at")
 
   restaurant Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   addresses  CustomerAddress[]

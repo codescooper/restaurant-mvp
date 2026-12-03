@@ -494,6 +494,16 @@ export const customerLoginSchema = z.object({
   password: z.string().min(1).max(100),
 });
 
+export const customerPasswordResetRequestSchema = z.object({
+  // Email ou téléphone du compte client.
+  identifier: z.string().trim().min(3).max(190),
+});
+
+export const customerPasswordResetSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/, 'Lien invalide'),
+  password: z.string().min(6, 'Au moins 6 caractères').max(100),
+});
+
 export const customerAddressCreateSchema = customerAddressSchema;
 
 export const publicOrderSchema = z.object({

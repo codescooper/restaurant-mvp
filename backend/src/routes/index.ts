@@ -25,6 +25,7 @@ import publicRoutes from './public.routes';
 import invitationRoutes from './invitation.routes';
 import adminRoutes from './admin.routes';
 import catalogRoutes from './catalog.routes';
+import customerRoutes from './customer.routes';
 
 const router = Router();
 
@@ -58,6 +59,7 @@ router.use('/inventory', ...tenant, inventoryRoutes);
 router.use('/promotions', ...tenant, promotionRoutes);
 router.use('/settings', ...tenant, settingsRoutes);
 router.use('/budget', ...tenant, budgetRoutes);
+router.use('/customers', ...tenant, customerRoutes);
 router.use('/invitations', invitationRoutes);
 router.use('/catalog-requests', catalogRoutes);
 

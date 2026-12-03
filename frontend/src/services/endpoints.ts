@@ -667,6 +667,31 @@ export const customerApi = {
     saveAddress?: boolean;
     notes?: string;
   }) => customerHttp.post(`/public/restaurants/${slug}/orders`, data, { headers: customerHeaders(slug) }).then((r) => r.data.data as CustomerOrder),
+  // Mot de passe oublié : la demande est relayée par l'équipe du restaurant (lien envoyé sur WhatsApp).
+  requestPasswordReset: (slug: string, identifier: string) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/password-reset-request`, { identifier }).then((r) => r.data.data as { requested: true }),
+  resetPassword: (slug: string, data: { token: string; password: string }) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/password-reset`, data).then((r) => r.data.data as { token: string; customer: PublicCustomer }),
+};
+
+export interface CustomerPasswordResetRequest {
+  id: number;
+  displayName: string;
+  email: string;
+  phone: string;
+  passwordResetRequestedAt: string;
+  passwordResetLinkSentAt: string | null;
+  passwordResetExpiresAt: string | null;
+}
+
+// Côté équipe : demandes de réinitialisation des comptes clients de la page publique.
+export const customerResetApi = {
+  list: () => api.get('/customers/password-resets').then((r) => r.data.data as CustomerPasswordResetRequest[]),
+  issueLink: (customerId: number) =>
+    api.post(`/customers/${customerId}/password-reset-link`).then((r) => r.data.data as {
+      token: string; expiresAt: string; slug: string; customer: { id: number; displayName: string; phone: string };
+    }),
+  dismiss: (customerId: number) => api.delete(`/customers/${customerId}/password-reset`).then((r) => r.data.data),
 };
 
 export const settingsApi = {
