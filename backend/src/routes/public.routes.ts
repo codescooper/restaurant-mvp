@@ -27,6 +27,9 @@ import {
   getCustomerOrderController,
   requestPasswordResetController,
   resetPasswordController,
+  logoutCustomerController,
+  listOtherSessionsController,
+  revokeOtherSessionsController,
 } from '../controllers/customer.controller';
 import {
   listPublicController,
@@ -48,6 +51,9 @@ router.post('/restaurants/:slug/customers/login', publicWriteLimiter, validate(c
 router.post('/restaurants/:slug/customers/password-reset-request', publicWriteLimiter, validate(customerPasswordResetRequestSchema), requestPasswordResetController);
 router.post('/restaurants/:slug/customers/password-reset', publicWriteLimiter, validate(customerPasswordResetSchema), resetPasswordController);
 router.get('/restaurants/:slug/customers/me', publicReadLimiter, authenticateCustomer, getCustomerController);
+router.post('/restaurants/:slug/customers/logout', publicWriteLimiter, authenticateCustomer, logoutCustomerController);
+router.get('/restaurants/:slug/customers/sessions/others', publicReadLimiter, authenticateCustomer, listOtherSessionsController);
+router.delete('/restaurants/:slug/customers/sessions/others', publicWriteLimiter, authenticateCustomer, revokeOtherSessionsController);
 router.post('/restaurants/:slug/customers/addresses', publicWriteLimiter, authenticateCustomer, validate(customerAddressCreateSchema), addCustomerAddressController);
 router.post('/restaurants/:slug/orders', publicWriteLimiter, authenticateCustomer, validate(publicOrderSchema), createPublicOrderController);
 router.get('/restaurants/:slug/orders', publicReadLimiter, authenticateCustomer, listCustomerOrdersController);

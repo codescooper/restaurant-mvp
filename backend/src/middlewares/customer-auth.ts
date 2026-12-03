@@ -26,6 +26,7 @@ export const authenticateCustomer: RequestHandler = asyncHandler(async (req, _re
     email: customer.email,
     displayName: customer.displayName,
     phone: customer.phone,
+    sessionId: session.id,
   };
   next();
 });

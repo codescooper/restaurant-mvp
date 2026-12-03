@@ -39,6 +39,20 @@ export const getCustomerOrderController = asyncHandler(async (req, res) => {
   sendSuccess(res, await customerService.getCustomerOrder(customer.id, customer.restaurantId, Number(req.params.orderId)));
 });
 
+export const logoutCustomerController = asyncHandler(async (req, res) => {
+  sendSuccess(res, await customerService.logoutCustomer(customerFrom(req).sessionId));
+});
+
+export const listOtherSessionsController = asyncHandler(async (req, res) => {
+  const customer = customerFrom(req);
+  sendSuccess(res, await customerService.countOtherSessions(customer.id, customer.sessionId));
+});
+
+export const revokeOtherSessionsController = asyncHandler(async (req, res) => {
+  const customer = customerFrom(req);
+  sendSuccess(res, await customerService.revokeOtherSessions(customer.id, customer.sessionId));
+});
+
 // ─── Mot de passe oublié ─────────────────────────────────────────────────────
 
 export const requestPasswordResetController = asyncHandler(async (req, res) => {

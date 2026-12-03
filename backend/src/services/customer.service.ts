@@ -155,6 +155,30 @@ export async function getCustomerOrder(customerId: number, restaurantId: number,
   return order;
 }
 
+// ─── Sessions (appareils connectés) ──────────────────────────────────────────
+
+/** Déconnexion de cet appareil : la session est supprimée côté serveur, pas seulement oubliée. */
+export async function logoutCustomer(sessionId: number) {
+  await basePrisma.customerSession.deleteMany({ where: { id: sessionId } });
+  return { loggedOut: true };
+}
+
+/** Déconnecte tous les autres appareils du client ; la session en cours reste ouverte. */
+export async function revokeOtherSessions(customerId: number, currentSessionId: number) {
+  const { count } = await basePrisma.customerSession.deleteMany({
+    where: { customerId, id: { not: currentSessionId } },
+  });
+  return { revoked: count };
+}
+
+/** Nombre d'autres appareils encore connectés (sessions non expirées). */
+export async function countOtherSessions(customerId: number, currentSessionId: number) {
+  const others = await basePrisma.customerSession.count({
+    where: { customerId, id: { not: currentSessionId }, expiresAt: { gt: new Date() } },
+  });
+  return { others };
+}
+
 // ─── Réinitialisation du mot de passe (relayée par le restaurant) ────────────
 // Pas d'e-mail ni de SMS : le client demande, l'équipe voit la demande et envoie
 // un lien à usage unique sur le WhatsApp du numéro enregistré dans le compte.

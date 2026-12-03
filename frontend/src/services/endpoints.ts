@@ -667,6 +667,13 @@ export const customerApi = {
     saveAddress?: boolean;
     notes?: string;
   }) => customerHttp.post(`/public/restaurants/${slug}/orders`, data, { headers: customerHeaders(slug) }).then((r) => r.data.data as CustomerOrder),
+  // Appareils connectés : déconnexion côté serveur de cet appareil ou de tous les autres.
+  logout: (slug: string) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/logout`, {}, { headers: customerHeaders(slug) }).then((r) => r.data.data as { loggedOut: boolean }),
+  otherSessions: (slug: string) =>
+    customerHttp.get(`/public/restaurants/${slug}/customers/sessions/others`, { headers: customerHeaders(slug) }).then((r) => r.data.data as { others: number }),
+  revokeOtherSessions: (slug: string) =>
+    customerHttp.delete(`/public/restaurants/${slug}/customers/sessions/others`, { headers: customerHeaders(slug) }).then((r) => r.data.data as { revoked: number }),
   // Mot de passe oublié : la demande est relayée par l'équipe du restaurant (lien envoyé sur WhatsApp).
   requestPasswordReset: (slug: string, identifier: string) =>
     customerHttp.post(`/public/restaurants/${slug}/customers/password-reset-request`, { identifier }).then((r) => r.data.data as { requested: true }),
