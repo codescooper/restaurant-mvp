@@ -19,6 +19,33 @@ export async function listRestaurants(filter?: { status?: RestaurantStatus }) {
   });
 }
 
+export async function renewRestaurantSubscription(id: number, months: number) {
+  const restaurant = await basePrisma.restaurant.findUnique({ where: { id } });
+  if (!restaurant) throw new AppError(404, 'ADMIN_001');
+
+  const now = new Date();
+  const candidates = [restaurant.trialEndsAt, restaurant.subscriptionEndsAt]
+    .filter((date): date is Date => Boolean(date && date > now));
+  const startsAt = candidates.length
+    ? new Date(Math.max(...candidates.map((date) => date.getTime())))
+    : now;
+  const subscriptionEndsAt = new Date(startsAt);
+  subscriptionEndsAt.setUTCMonth(subscriptionEndsAt.getUTCMonth() + months);
+
+  return basePrisma.restaurant.update({
+    where: { id },
+    data: {
+      status: 'active',
+      activatedAt: restaurant.activatedAt ?? now,
+      subscriptionEndsAt,
+      suspendedAt: null,
+      suspendedReason: null,
+      rejectedAt: null,
+      rejectedReason: null,
+    },
+  });
+}
+
 export async function activateRestaurant(id: number) {
   const resto = await basePrisma.restaurant.findUnique({ where: { id } });
   if (!resto) throw new AppError(404, 'ADMIN_001');

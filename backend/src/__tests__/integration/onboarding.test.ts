@@ -12,7 +12,7 @@ beforeAll(async () => { await resetAndSeedTwoRestaurants(); });
 afterAll(async () => { await basePrisma.$disconnect(); });
 
 describe('Signup', () => {
-  it('cree un User + Restaurant pending + Membership proprietaire', async () => {
+  it('cree un User + Restaurant actif 30 jours + Membership proprietaire', async () => {
     const res = await request(app).post('/api/auth/signup').send({
       email: 'test-signup@test.local', password: 'pass1234', displayName: 'Test', restaurantName: 'Chez Test',
     });
@@ -22,8 +22,13 @@ describe('Signup', () => {
     expect(data.memberships).toHaveLength(1);
     expect(data.memberships[0].role).toBe('propriétaire');
     const resto = await basePrisma.restaurant.findFirst({ where: { name: 'Chez Test' } });
-    expect(resto?.status).toBe('pending');
+    expect(resto?.status).toBe('active');
     expect(resto?.slug).toBe('chez-test');
+    expect(resto?.activatedAt).toBeTruthy();
+    expect(resto?.trialEndsAt).toBeTruthy();
+    const trialDuration = resto!.trialEndsAt!.getTime() - resto!.createdAt.getTime();
+    expect(trialDuration).toBeGreaterThanOrEqual(29 * 24 * 60 * 60 * 1000);
+    expect(trialDuration).toBeLessThanOrEqual(31 * 24 * 60 * 60 * 1000);
   });
 
   it('refuse un email deja utilise', async () => {

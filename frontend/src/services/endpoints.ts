@@ -152,6 +152,9 @@ export const adminApi = {
       status: string;
       sourceId: number;
     }),
+  renew: (id: number, months = 1) =>
+    api.post(`/admin/restaurants/${id}/renew`, { months })
+      .then((r) => r.data.data as AdminRestaurantRow),
 };
 
 export const dishApi = {

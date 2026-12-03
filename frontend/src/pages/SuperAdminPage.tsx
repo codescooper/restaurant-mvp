@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Shield, CheckCircle2, Pause, Play, XCircle, AlertCircle, Loader2, BookOpen, Globe, Copy } from 'lucide-react';
+import { Shield, CheckCircle2, Pause, Play, XCircle, AlertCircle, Loader2, BookOpen, Globe, Copy, CalendarPlus } from 'lucide-react';
 import { adminApi, adminCatalogApi } from '../services/endpoints';
 import { AdminRestaurantRow, RestaurantStatus } from '../types';
 import { getApiError } from '../services/api';
@@ -63,6 +63,23 @@ export default function SuperAdminPage() {
       const res = await adminApi.duplicate(id);
       alert(`✅ Copie de test créée : « ${res.name} » (statut « En attente »).\nLe propriétaire y accède via le sélecteur de restaurant.`);
       setFilter('all');
+      load();
+    } catch (e) { setError(getApiError(e)); } finally { setBusyId(null); }
+  };
+
+  const handleRenew = async (id: number, name: string) => {
+    const raw = window.prompt(`Nombre de mois à ajouter pour « ${name} » (10 000 FCFA/mois) :`, '1');
+    if (raw == null) return;
+    const months = Number(raw);
+    if (!Number.isInteger(months) || months < 1 || months > 24) {
+      setError('Saisissez un nombre de mois compris entre 1 et 24.');
+      return;
+    }
+    setBusyId(id);
+    setError('');
+    try {
+      const renewed = await adminApi.renew(id, months);
+      alert(`Accès renouvelé jusqu'au ${new Date(renewed.subscriptionEndsAt!).toLocaleDateString('fr-FR')}.`);
       load();
     } catch (e) { setError(getApiError(e)); } finally { setBusyId(null); }
   };
@@ -147,7 +164,7 @@ export default function SuperAdminPage() {
               <th className="text-left p-3">Propriétaire</th>
               <th className="text-left p-3">Statut</th>
               <th className="text-left p-3">Contenu</th>
-              <th className="text-left p-3">Créé</th>
+              <th className="text-left p-3">Accès jusqu'au</th>
               <th className="text-right p-3">Actions</th>
             </tr>
           </thead>
@@ -160,7 +177,11 @@ export default function SuperAdminPage() {
                   <td className="p-3 text-neutral-300">{owner?.displayName ?? owner?.email ?? '—'}<div className="text-xs text-neutral-500">{owner?.email}</div></td>
                   <td className="p-3"><span className={`text-xs px-2 py-1 rounded ${STATUS_BADGE[r.status]}`}>{STATUS_LABEL[r.status]}</span>{r.rejectedReason && <div className="text-xs text-neutral-500 mt-1">{r.rejectedReason}</div>}{r.suspendedReason && <div className="text-xs text-neutral-500 mt-1">{r.suspendedReason}</div>}</td>
                   <td className="p-3 text-xs text-neutral-400">{r._count.dishes} plats · {r._count.tables} tables · {r._count.memberships} membres</td>
-                  <td className="p-3 text-xs text-neutral-400">{new Date(r.createdAt).toLocaleDateString('fr-FR')}</td>
+                  <td className="p-3 text-xs text-neutral-400">{(() => {
+                    const dates = [r.trialEndsAt, r.subscriptionEndsAt].filter((date): date is string => Boolean(date));
+                    if (!dates.length) return 'Non limité';
+                    return new Date(Math.max(...dates.map((date) => new Date(date).getTime()))).toLocaleDateString('fr-FR');
+                  })()}</td>
                   <td className="p-3 text-right">
                     {r.status === 'pending' && (
                       <div className="flex gap-1 justify-end">
@@ -175,6 +196,7 @@ export default function SuperAdminPage() {
                       <button disabled={busyId === r.id} onClick={() => setConfirmAction({ id: r.id, type: 'reactivate', restoName: r.name })} className="text-xs px-2 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25"><Play className="w-3 h-3 inline" /> Réactiver</button>
                     )}
                     <button disabled={busyId === r.id} onClick={() => handleDuplicate(r.id, r.name)} title="Dupliquer en environnement de test" className="ml-1 text-xs px-2 py-1 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25">{busyId === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Copy className="w-3 h-3 inline" /> Dupliquer</>}</button>
+                    <button disabled={busyId === r.id} onClick={() => handleRenew(r.id, r.name)} title="Renouveler l'abonnement" className="ml-1 text-xs px-2 py-1 rounded bg-gold-400/15 text-gold-300 border border-gold-400/30 hover:bg-gold-400/25"><CalendarPlus className="w-3 h-3 inline" /> Renouveler</button>
                   </td>
                 </tr>
               );

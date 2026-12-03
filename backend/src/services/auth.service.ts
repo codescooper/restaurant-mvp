@@ -92,7 +92,16 @@ export async function getMe(userId: number, restaurantId?: number) {
   if (restaurantId != null) {
     const r = await basePrisma.restaurant.findUnique({
       where: { id: restaurantId },
-      select: { id: true, name: true, slug: true, status: true, rejectedReason: true, suspendedReason: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        status: true,
+        rejectedReason: true,
+        suspendedReason: true,
+        trialEndsAt: true,
+        subscriptionEndsAt: true,
+      },
     });
     if (r) currentRestaurant = r;
   }

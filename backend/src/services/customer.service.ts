@@ -5,12 +5,15 @@ import { runWithTenant } from '../config/tenant-context';
 import { hashCustomerToken } from '../middlewares/customer-auth';
 import { AppError } from '../utils/errors';
 import { createOrder, OrderItemInput } from './order.service';
+import { hasRestaurantAccess } from '../utils/restaurant-access';
 
 type AddressInput = { label?: string; address: string; city?: string; instructions?: string };
 
 async function activeRestaurant(slug: string) {
   const restaurant = await basePrisma.restaurant.findUnique({ where: { slug } });
-  if (!restaurant || restaurant.status !== 'active') throw new AppError(404, 'PUBLIC_001');
+  if (!restaurant || restaurant.status !== 'active' || !hasRestaurantAccess(restaurant)) {
+    throw new AppError(404, 'PUBLIC_001');
+  }
   return restaurant;
 }
 
@@ -93,6 +96,13 @@ export async function addAddress(customerId: number, input: AddressInput) {
 export async function createDeliveryOrder(customer: NonNullable<Express.Request['customer']>, input: {
   items: OrderItemInput[]; addressId?: number; address?: AddressInput; saveAddress?: boolean; couponCode?: string; notes?: string;
 }) {
+  // Une session client (30 jours) peut survivre à l'expiration de l'abonnement :
+  // on revérifie l'accès du restaurant avant d'accepter une nouvelle commande.
+  const restaurant = await basePrisma.restaurant.findUnique({ where: { id: customer.restaurantId } });
+  if (!restaurant || restaurant.status !== 'active' || !hasRestaurantAccess(restaurant)) {
+    throw new AppError(404, 'PUBLIC_001');
+  }
+
   let address: AddressInput;
   if (input.addressId) {
     const saved = await basePrisma.customerAddress.findFirst({ where: { id: input.addressId, customerId: customer.id } });

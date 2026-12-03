@@ -49,6 +49,12 @@ api.interceptors.response.use(
         return Promise.reject(refreshErr);
       }
     }
+    // Abonnement expiré en cours de session : le contexte en cache est périmé,
+    // on bascule vers l'écran de renouvellement plutôt que d'afficher des erreurs en série.
+    const code = (error.response?.data as { error?: { code?: string } } | undefined)?.error?.code;
+    if (error.response?.status === 403 && code === 'AUTH_010' && window.location.pathname !== '/subscription-expired') {
+      window.location.href = '/subscription-expired';
+    }
     return Promise.reject(error);
   }
 );

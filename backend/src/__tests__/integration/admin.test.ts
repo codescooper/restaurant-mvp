@@ -56,4 +56,30 @@ describe('Super-admin', () => {
     expect(after?.status).toBe('active');
     expect(after?.suspendedAt).toBeNull();
   });
+
+  it('renouvelle un restaurant expire et le reactive', async () => {
+    const expired = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const r = await basePrisma.restaurant.create({
+      data: {
+        name: 'Abonnement expiré',
+        slug: 'expired-' + Date.now(),
+        status: 'active',
+        trialEndsAt: expired,
+      },
+    });
+    const res = await request(app)
+      .post(`/api/admin/restaurants/${r.id}/renew`)
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ months: 2 });
+    expect(res.status).toBe(200);
+    expect(new Date(res.body.data.subscriptionEndsAt).getTime()).toBeGreaterThan(Date.now() + 50 * 24 * 60 * 60 * 1000);
+  });
+
+  it('refuse le renouvellement a un proprietaire', async () => {
+    const res = await request(app)
+      .post('/api/admin/restaurants/1/renew')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ months: 1 });
+    expect(res.status).toBe(403);
+  });
 });

@@ -20,7 +20,9 @@ model Restaurant {
   status    String   @default("active") @db.VarChar(20) // 'pending' | 'active' | 'suspended'
   createdAt DateTime @default(now()) @map("created_at")
 
-  activatedAt     DateTime? @map("activated_at")
+  activatedAt        DateTime? @map("activated_at")
+  trialEndsAt        DateTime? @map("trial_ends_at")
+  subscriptionEndsAt DateTime? @map("subscription_ends_at")
   rejectedAt      DateTime? @map("rejected_at")
   rejectedReason  String?   @map("rejected_reason") @db.Text
   suspendedAt     DateTime? @map("suspended_at")

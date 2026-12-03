@@ -137,4 +137,33 @@ describe('Commandes publiques avec compte client', () => {
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('CUSTOMER_003');
   });
+
+  it('refuse une nouvelle commande quand l’abonnement du restaurant a expiré', async () => {
+    const login = await request(app)
+      .post('/api/public/restaurants/resto-a/customers/login')
+      .send({ email: 'awa@example.test', password: 'secret123' });
+    expect(login.status).toBe(200);
+    const dish = await basePrisma.dish.findFirst({
+      where: { restaurant: { slug: 'resto-a' }, name: 'Bissap' },
+    });
+
+    // La session client reste valide, mais l'essai du restaurant se termine.
+    await basePrisma.restaurant.update({
+      where: { slug: 'resto-a' },
+      data: { trialEndsAt: new Date(Date.now() - 60_000), subscriptionEndsAt: null },
+    });
+    try {
+      const res = await request(app)
+        .post('/api/public/restaurants/resto-a/orders')
+        .set('x-customer-token', login.body.data.token)
+        .send({
+          items: [{ dishId: dish!.id, quantity: 1 }],
+          address: { address: 'Cocody Angré', city: 'Abidjan' },
+        });
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('PUBLIC_001');
+    } finally {
+      await basePrisma.restaurant.update({ where: { slug: 'resto-a' }, data: { trialEndsAt: null } });
+    }
+  });
 });

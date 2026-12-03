@@ -29,6 +29,7 @@ const PendingMemberPage = lazy(() => import('./pages/PendingMemberPage'));
 const InviteAcceptPage = lazy(() => import('./pages/InviteAcceptPage'));
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'));
 const PublicRestaurantPage = lazy(() => import('./pages/PublicRestaurantPage'));
+const SubscriptionExpiredPage = lazy(() => import('./pages/SubscriptionExpiredPage'));
 
 function SuperAdminRoute({ children }: { children: React.ReactNode }) {
   const { currentUser, loading } = useAuth();
@@ -155,6 +156,7 @@ export default function App() {
                 <Route path="/suspended" element={<SuspendedPage />} />
                 <Route path="/rejected" element={<RejectedPage />} />
                 <Route path="/pending-member" element={<PendingMemberPage />} />
+                <Route path="/subscription-expired" element={<SubscriptionExpiredPage />} />
 
                 {/* Page d'acceptation invitation */}
                 <Route path="/invite/:token" element={<InviteAcceptPage />} />

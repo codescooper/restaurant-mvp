@@ -32,6 +32,8 @@ export async function signup(input: SignupInput) {
   if (existing) throw new AppError(409, 'USER_005');
 
   const baseSlug = slugify(restaurantName);
+  const now = new Date();
+  const trialEndsAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   // Retry sur collision concurrente de slug (race entre findFreeSlug et INSERT) — max 3 tentatives.
   let user!: Awaited<ReturnType<typeof basePrisma.user.create>>;
   let restaurant!: Awaited<ReturnType<typeof basePrisma.restaurant.create>>;
@@ -42,7 +44,13 @@ export async function signup(input: SignupInput) {
     try {
       ({ user, restaurant } = await basePrisma.$transaction(async (tx) => {
         const resto = await tx.restaurant.create({
-          data: { name: restaurantName, slug, status: 'pending' },
+          data: {
+            name: restaurantName,
+            slug,
+            status: 'active',
+            activatedAt: now,
+            trialEndsAt,
+          },
         });
         const usr = await tx.user.create({
           data: {
@@ -68,8 +76,7 @@ export async function signup(input: SignupInput) {
     }
   }
 
-  // Construit inline : listActiveMembershipsForUser filtre restaurant.status === 'active',
-  // or le resto vient d'être créé avec status 'pending' — il serait introuvable.
+  // Construit inline pour renvoyer immédiatement le contexte du restaurant créé.
   const memberships: MembershipView[] = [{
     restaurantId: restaurant.id,
     restaurantName: restaurant.name,
