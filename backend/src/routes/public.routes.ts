@@ -27,6 +27,7 @@ import {
 import {
   listPublicController,
   getPublicBySlugController,
+  sitemapController,
 } from '../controllers/article.controller';
 
 const router = Router();
@@ -48,5 +49,7 @@ router.get('/restaurants/:slug/orders/:orderId', publicReadLimiter, authenticate
 // Blog & success stories — contenu plateforme public.
 router.get('/articles', publicReadLimiter, validate(publicArticleQuerySchema, 'query'), listPublicController);
 router.get('/articles/:slug', publicReadLimiter, getPublicBySlugController);
+// Sitemap (servi sur le domaine du site par une réécriture Vercel de /sitemap.xml).
+router.get('/sitemap.xml', publicReadLimiter, sitemapController);
 
 export default router;

@@ -1,6 +1,7 @@
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/response';
 import * as articleService from '../services/article.service';
+import { buildSitemapXml } from '../services/sitemap.service';
 
 // ─── Lecture publique ────────────────────────────────────────────────────────
 
@@ -37,4 +38,10 @@ export const setStatusController = asyncHandler(async (req, res) => {
 export const removeController = asyncHandler(async (req, res) => {
   await articleService.deleteArticle(Number(req.params.id));
   sendSuccess(res, { deleted: true });
+});
+
+// Sitemap XML du site public (articles publiés inclus), mis en cache 1 h par les robots/CDN.
+export const sitemapController = asyncHandler(async (_req, res) => {
+  const xml = await buildSitemapXml();
+  res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(xml);
 });
