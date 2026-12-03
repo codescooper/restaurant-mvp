@@ -154,6 +154,10 @@ export interface CreateOrderInput {
   deliveryPlatform?: DeliveryPlatform;
   customerName?: string;
   customerPhone?: string;
+  customerAccountId?: number;
+  deliveryAddress?: string;
+  deliveryCity?: string;
+  deliveryInstructions?: string;
   // Clé d'idempotence (UUID) des commandes hors-ligne : dédup des rejeux de sync.
   clientId?: string;
 }
@@ -375,6 +379,10 @@ export async function createOrder(input: CreateOrderInput, userId?: number, mark
         deliveryPlatform: input.channel === 'livraison' ? input.deliveryPlatform ?? null : null,
         customerName: input.customerName?.trim() || null,
         customerPhone: input.customerPhone?.trim() || null,
+        customerAccountId: input.customerAccountId ?? null,
+        deliveryAddress: input.deliveryAddress?.trim() || null,
+        deliveryCity: input.deliveryCity?.trim() || null,
+        deliveryInstructions: input.deliveryInstructions?.trim() || null,
         promotionId: promotionId ?? null,
         promoLabel: promoLabel ?? null,
         tipAmount,
@@ -515,6 +523,8 @@ export async function updateStatus(id: number, newStatus: string, _userId?: numb
   if (newStatus === 'en_cours') timestamps.preparedAt = new Date();
   if (newStatus === 'prête') timestamps.readyAt = new Date();
   if (newStatus === 'servie') timestamps.servedAt = new Date();
+  if (newStatus === 'en_livraison') timestamps.deliveryStartedAt = new Date();
+  if (newStatus === 'livrée') timestamps.deliveredAt = new Date();
 
   const updated = await prisma.order.update({
     where: { id },
@@ -547,7 +557,7 @@ export async function updateStatus(id: number, newStatus: string, _userId?: numb
 export async function cancelOrder(id: number, reason: string, userId?: number, role?: Role, pin?: string) {
   const order = await prisma.order.findUnique({ where: { id } });
   if (!order) throw new AppError(404, 'ORDER_001');
-  if (order.status === 'servie') throw new AppError(400, 'ORDER_002', 'Commande déjà servie');
+  if (['servie', 'livrée'].includes(order.status)) throw new AppError(400, 'ORDER_002', 'Commande déjà terminée');
   if (order.status === 'annulée') throw new AppError(400, 'ORDER_002', 'Commande déjà annulée');
 
   const validatedByPin = await verifyManagerApproval(role, pin);

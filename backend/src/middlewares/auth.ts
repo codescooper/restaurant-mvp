@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { basePrisma } from '../config/prisma';
 import { env } from '../config/env';
 import { sendError } from '../utils/response';
+import { hasRestaurantAccess } from '../utils/restaurant-access';
 import { Role } from '../constants';
 import { AccessPayload } from '../utils/jwt';
 
@@ -84,11 +85,14 @@ export const requireActiveRestaurant = async (req: Request, res: Response, next:
   if (!req.restaurantId) return sendError(res, 401, 'AUTH_003', 'Token sans contexte resto');
   const restaurant = await basePrisma.restaurant.findUnique({
     where: { id: req.restaurantId },
-    select: { status: true },
+    select: { status: true, trialEndsAt: true, subscriptionEndsAt: true },
   });
   if (!restaurant) return sendError(res, 404, 'RESTAURANT_001', 'Restaurant introuvable');
-  // Active : passage libre.
-  if (restaurant.status === 'active') return next();
+  // Active : passage libre uniquement pendant l'essai ou une période renouvelée.
+  if (restaurant.status === 'active') {
+    if (hasRestaurantAccess(restaurant)) return next();
+    return sendError(res, 403, 'AUTH_010', 'Abonnement expiré');
+  }
   // Pending : seul le propriétaire passe (mode préparation).
   if (restaurant.status === 'pending' && req.membership?.role === 'propriétaire') return next();
   // Suspended/rejected/others : refus.

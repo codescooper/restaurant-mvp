@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate, requireSuperAdmin } from '../middlewares/auth';
 import { validate } from '../middlewares/validate';
-import { adminReasonSchema, adminListQuerySchema, createArticleSchema, updateArticleSchema, articleStatusSchema, catalogListQuerySchema, catalogStatusSchema } from '../validators/schemas';
+import { adminReasonSchema, adminListQuerySchema, renewSubscriptionSchema, createArticleSchema, updateArticleSchema, articleStatusSchema, catalogListQuerySchema, catalogStatusSchema } from '../validators/schemas';
 import {
   listRestaurantsController,
   activateController,
@@ -9,6 +9,7 @@ import {
   reactivateController,
   rejectController,
   duplicateController,
+  renewSubscriptionController,
 } from '../controllers/admin.controller';
 import {
   listAdminController,
@@ -34,6 +35,7 @@ router.post('/restaurants/:id/reactivate', reactivateController);
 router.post('/restaurants/:id/reject', validate(adminReasonSchema), rejectController);
 // Duplication en environnement de test (clone catalogue + config, statut pending).
 router.post('/restaurants/:id/duplicate', duplicateController);
+router.post('/restaurants/:id/renew', validate(renewSubscriptionSchema), renewSubscriptionController);
 
 // Articles — blog & success stories (contenu plateforme).
 router.get('/articles', listAdminController);

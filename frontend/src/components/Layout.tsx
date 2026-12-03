@@ -2,6 +2,7 @@ import { ReactNode, useMemo } from 'react';
 import { Navigation } from './Navigation';
 import { SimulationBanner } from './SimulationBanner';
 import { ReadOnlyBanner } from './ReadOnlyBanner';
+import { TrialBanner } from './TrialBanner';
 import { useAuth } from '../contexts/AuthContext';
 import { hexToRgbChannels, shade } from '../utils/color';
 
@@ -20,6 +21,8 @@ export function Layout({ children }: { children: ReactNode }) {
       '--gold-500':     shade(primary, -0.12),
       '--brand-accent': hexToRgbChannels(accent),
     } as React.CSSProperties;
+    // Volontaire : ne recalculer que si les couleurs changent (l'objet branding change d'identité à chaque chargement).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branding?.primaryColor, branding?.accentColor]);
 
   // Style de fond : image si disponible, sinon backgroundColor du branding (ou noir par défaut).
@@ -44,6 +47,7 @@ export function Layout({ children }: { children: ReactNode }) {
     >
       <Navigation />
       <SimulationBanner />
+      <TrialBanner />
       <ReadOnlyBanner />
       <main>{children}</main>
     </div>

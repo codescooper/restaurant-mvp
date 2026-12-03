@@ -38,6 +38,30 @@ afterAll(async () => {
   await basePrisma.$disconnect();
 });
 
+describe('GET /api/public/sitemap.xml', () => {
+  it('liste les pages fixes et les seuls articles publiés, avec la bonne route', async () => {
+    await basePrisma.article.createMany({
+      data: [
+        { type: 'blog', title: 'Publié', slug: 'sitemap-publie', content: 'x', status: 'published', publishedAt: new Date() },
+        { type: 'success_story', title: 'Story', slug: 'sitemap-story', content: 'x', status: 'published', publishedAt: new Date() },
+        { type: 'blog', title: 'Brouillon', slug: 'sitemap-brouillon', content: 'x', status: 'draft' },
+      ],
+    });
+    try {
+      const res = await request(app).get('/api/public/sitemap.xml');
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('application/xml');
+      expect(res.text).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+      expect(res.text).toMatch(/<loc>[^<]+\/blog<\/loc>/);
+      expect(res.text).toMatch(/<loc>[^<]+\/blog\/sitemap-publie<\/loc>\s*<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+      expect(res.text).toMatch(/<loc>[^<]+\/success-stories\/sitemap-story<\/loc>/);
+      expect(res.text).not.toContain('sitemap-brouillon');
+    } finally {
+      await basePrisma.article.deleteMany({ where: { slug: { startsWith: 'sitemap-' } } });
+    }
+  });
+});
+
 describe('Articles — super-admin CRUD', () => {
   let articleId: number;
   let articleSlug: string;

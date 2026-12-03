@@ -26,6 +26,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallback: '/index.html',
+        // Fichiers servis hors SPA : ne pas les remplacer par index.html.
+        navigateFallbackDenylist: [/^\/sitemap\.xml$/, /^\/robots\.txt$/],
       },
       devOptions: { enabled: false },
     }),
@@ -35,6 +37,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // En dev, /sitemap.xml est généré par l'API locale (en prod : réécriture dans vercel.json).
+    proxy: {
+      '/sitemap.xml': { target: 'http://localhost:3000', rewrite: () => '/api/public/sitemap.xml' },
+    },
   },
   test: {
     globals: true,

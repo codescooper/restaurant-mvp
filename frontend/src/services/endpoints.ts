@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { api } from './api';
 import {
   AuthResponse,
@@ -151,6 +152,9 @@ export const adminApi = {
       status: string;
       sourceId: number;
     }),
+  renew: (id: number, months = 1) =>
+    api.post(`/admin/restaurants/${id}/renew`, { months })
+      .then((r) => r.data.data as AdminRestaurantRow),
 };
 
 export const dishApi = {
@@ -584,6 +588,42 @@ export interface PublicDish {
   imageUrl: string | null;
   category: string;
   available: boolean;
+  variants: { id: number; name: string; price: number | null; available: boolean }[];
+}
+
+export interface CustomerAddress {
+  id: number;
+  label: string;
+  address: string;
+  city: string | null;
+  instructions: string | null;
+  isDefault: boolean;
+}
+
+export interface PublicCustomer {
+  id: number;
+  displayName: string;
+  email: string;
+  phone: string;
+  addresses: CustomerAddress[];
+}
+
+export interface CustomerOrder {
+  id: number;
+  orderNumber: string;
+  status: 'commandée' | 'en_cours' | 'prête' | 'en_livraison' | 'livrée' | 'annulée';
+  total: number;
+  finalTotal: number;
+  isPaid: boolean;
+  createdAt: string;
+  preparedAt: string | null;
+  readyAt: string | null;
+  deliveryStartedAt: string | null;
+  deliveredAt: string | null;
+  deliveryAddress: string | null;
+  deliveryCity: string | null;
+  deliveryInstructions: string | null;
+  items: { id: number; dishName: string; variantName: string | null; quantity: number; subtotal: number; notes: string | null }[];
 }
 
 export interface PublicRestaurant {
@@ -604,6 +644,64 @@ export interface PublicRestaurant {
 export const publicRestaurantApi = {
   get: (slug: string) =>
     api.get(`/public/restaurants/${slug}`).then((r) => r.data.data as PublicRestaurant),
+};
+
+const customerHttp = axios.create({ baseURL: import.meta.env.VITE_API_URL });
+const customerTokenKey = (slug: string) => `restoflow:customer:${slug}`;
+const customerHeaders = (slug: string) => ({ 'x-customer-token': localStorage.getItem(customerTokenKey(slug)) ?? '' });
+
+export const customerApi = {
+  tokenKey: customerTokenKey,
+  register: (slug: string, data: { displayName: string; email: string; phone: string; password: string }) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/register`, data).then((r) => r.data.data as { token: string; customer: PublicCustomer }),
+  login: (slug: string, data: { email: string; password: string }) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/login`, data).then((r) => r.data.data as { token: string; customer: PublicCustomer }),
+  me: (slug: string) =>
+    customerHttp.get(`/public/restaurants/${slug}/customers/me`, { headers: customerHeaders(slug) }).then((r) => r.data.data as PublicCustomer),
+  orders: (slug: string) =>
+    customerHttp.get(`/public/restaurants/${slug}/orders`, { headers: customerHeaders(slug) }).then((r) => r.data.data as CustomerOrder[]),
+  createOrder: (slug: string, data: {
+    items: { dishId: number; variantId?: number; customPrice?: number; quantity: number; notes?: string }[];
+    addressId?: number;
+    address?: { label?: string; address: string; city?: string; instructions?: string };
+    saveAddress?: boolean;
+    notes?: string;
+  }) => customerHttp.post(`/public/restaurants/${slug}/orders`, data, { headers: customerHeaders(slug) }).then((r) => r.data.data as CustomerOrder),
+  // Appareils connectés : déconnexion côté serveur de cet appareil ou de tous les autres.
+  logout: (slug: string) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/logout`, {}, { headers: customerHeaders(slug) }).then((r) => r.data.data as { loggedOut: boolean }),
+  otherSessions: (slug: string) =>
+    customerHttp.get(`/public/restaurants/${slug}/customers/sessions/others`, { headers: customerHeaders(slug) }).then((r) => r.data.data as { others: number }),
+  revokeOtherSessions: (slug: string) =>
+    customerHttp.delete(`/public/restaurants/${slug}/customers/sessions/others`, { headers: customerHeaders(slug) }).then((r) => r.data.data as { revoked: number }),
+  // Suppression définitive du compte (les commandes passées restent chez le restaurant, anonymisées).
+  deleteAccount: (slug: string, password: string) =>
+    customerHttp.delete(`/public/restaurants/${slug}/customers/me`, { headers: customerHeaders(slug), data: { password } }).then((r) => r.data.data as { deleted: boolean }),
+  // Mot de passe oublié : la demande est relayée par l'équipe du restaurant (lien envoyé sur WhatsApp).
+  requestPasswordReset: (slug: string, identifier: string) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/password-reset-request`, { identifier }).then((r) => r.data.data as { requested: true }),
+  resetPassword: (slug: string, data: { token: string; password: string }) =>
+    customerHttp.post(`/public/restaurants/${slug}/customers/password-reset`, data).then((r) => r.data.data as { token: string; customer: PublicCustomer }),
+};
+
+export interface CustomerPasswordResetRequest {
+  id: number;
+  displayName: string;
+  email: string;
+  phone: string;
+  passwordResetRequestedAt: string;
+  passwordResetLinkSentAt: string | null;
+  passwordResetExpiresAt: string | null;
+}
+
+// Côté équipe : demandes de réinitialisation des comptes clients de la page publique.
+export const customerResetApi = {
+  list: () => api.get('/customers/password-resets').then((r) => r.data.data as CustomerPasswordResetRequest[]),
+  issueLink: (customerId: number) =>
+    api.post(`/customers/${customerId}/password-reset-link`).then((r) => r.data.data as {
+      token: string; expiresAt: string; slug: string; customer: { id: number; displayName: string; phone: string };
+    }),
+  dismiss: (customerId: number) => api.delete(`/customers/${customerId}/password-reset`).then((r) => r.data.data),
 };
 
 export const settingsApi = {

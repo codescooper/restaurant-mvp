@@ -1,11 +1,12 @@
 import { basePrisma } from '../config/prisma';
 import { AppError } from '../utils/errors';
 import { getBrandingFor } from './settings.service';
+import { hasRestaurantAccess } from '../utils/restaurant-access';
 
 export async function getPublicRestaurant(slug: string) {
   const restaurant = await basePrisma.restaurant.findUnique({ where: { slug } });
   // Page publique disponible UNIQUEMENT pour un resto actif.
-  if (!restaurant || restaurant.status !== 'active') {
+  if (!restaurant || restaurant.status !== 'active' || !hasRestaurantAccess(restaurant)) {
     throw new AppError(404, 'PUBLIC_001', 'Restaurant introuvable ou indisponible');
   }
   const branding = await getBrandingFor(restaurant.id);
@@ -13,7 +14,14 @@ export async function getPublicRestaurant(slug: string) {
   // Plats actifs + ingrédients (pour calcul dispo) + stock courant.
   const dishes = await basePrisma.dish.findMany({
     where: { restaurantId: restaurant.id, isActive: true },
-    include: { ingredients: { include: { stockItem: { select: { quantity: true } } } } },
+    include: {
+      ingredients: { include: { stockItem: { select: { quantity: true } } } },
+      variants: {
+        where: { isActive: true },
+        include: { ingredients: { include: { stockItem: { select: { quantity: true } } } } },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      },
+    },
     orderBy: [{ category: 'asc' }, { name: 'asc' }],
   });
 
@@ -33,6 +41,13 @@ export async function getPublicRestaurant(slug: string) {
       imageUrl: d.imageUrl,
       category: d.category ?? 'Autres',
       available,
+      variants: d.variants.map((variant) => ({
+        id: variant.id,
+        name: variant.name,
+        price: variant.price,
+        available: variant.ingredients.length === 0
+          || variant.ingredients.every((ing) => ing.stockItem.quantity >= ing.quantityNeeded),
+      })),
     };
   });
 

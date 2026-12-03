@@ -42,6 +42,8 @@ export interface CurrentRestaurant {
   status: RestaurantStatus;
   rejectedReason?: string | null;
   suspendedReason?: string | null;
+  trialEndsAt?: string | null;
+  subscriptionEndsAt?: string | null;
 }
 
 export interface Invitation {
@@ -69,6 +71,8 @@ export interface AdminRestaurantRow {
   rejectedReason?: string | null;
   suspendedAt?: string | null;
   suspendedReason?: string | null;
+  trialEndsAt?: string | null;
+  subscriptionEndsAt?: string | null;
   _count: { dishes: number; tables: number; memberships: number; invitations: number };
   memberships: { user: { email: string; displayName: string | null } }[];
 }
@@ -204,7 +208,7 @@ export interface OrderLineItem {
   notes?: string | null;
 }
 
-export type OrderStatus = 'commandée' | 'en_cours' | 'prête' | 'servie' | 'annulée';
+export type OrderStatus = 'commandée' | 'en_cours' | 'prête' | 'en_livraison' | 'livrée' | 'servie' | 'annulée';
 
 export interface OrderPaymentLine {
   method: string;
@@ -236,6 +240,12 @@ export interface Order {
   deliveryPlatform?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
+  customerAccountId?: number | null;
+  deliveryAddress?: string | null;
+  deliveryCity?: string | null;
+  deliveryInstructions?: string | null;
+  deliveryStartedAt?: string | null;
+  deliveredAt?: string | null;
   tableId?: number | null;
   serverId?: number | null;
   paidAt?: string | null;

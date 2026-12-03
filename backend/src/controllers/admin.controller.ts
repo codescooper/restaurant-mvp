@@ -29,3 +29,10 @@ export const rejectController = asyncHandler(async (req, res) => {
 export const duplicateController = asyncHandler(async (req, res) => {
   sendSuccess(res, await adminService.duplicateRestaurant(Number(req.params.id)), 201);
 });
+
+export const renewSubscriptionController = asyncHandler(async (req, res) => {
+  sendSuccess(
+    res,
+    await adminService.renewRestaurantSubscription(Number(req.params.id), req.body.months),
+  );
+});

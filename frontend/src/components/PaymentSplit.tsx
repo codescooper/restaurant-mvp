@@ -85,7 +85,6 @@ export default function PaymentSplit({ due, onChange }: Props) {
   // When due changes, if there's only one line and it hasn't been manually edited, reset to due.
   useEffect(() => {
     setLines([{ method: 'espèces', amountStr: String(due), provider: '', cashGivenStr: '' }]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [due]);
 
   const notify = (next: InternalLine[]) => {
