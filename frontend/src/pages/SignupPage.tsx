@@ -56,7 +56,7 @@ export default function SignupPage() {
             <ChefHat className="w-9 h-9 text-gold-400" />
           </div>
           <h1 className="text-2xl font-bold text-neutral-100">Créer un restaurant</h1>
-          <p className="text-neutral-400 text-sm">Bienvenue sur Restoflow</p>
+          <p className="text-neutral-400 text-sm">30 jours gratuits, sans carte bancaire</p>
         </div>
 
         {error && (
@@ -85,7 +85,7 @@ export default function SignupPage() {
         </form>
 
         <p className="mt-5 text-xs text-neutral-500 text-center">
-          Votre restaurant entrera en mode <b>préparation</b>. Vous pourrez le configurer (menu, tables, équipe) avant que la plateforme l'active. Aucun frais.
+          Votre restaurant est activé immédiatement. Après 30 jours gratuits, le renouvellement coûte <b>10 000 FCFA par mois</b>.
         </p>
 
         <div className="mt-4 text-center text-sm">

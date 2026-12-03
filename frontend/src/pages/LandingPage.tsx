@@ -125,8 +125,8 @@ function Hero() {
           </h1>
 
           <p className="text-lg sm:text-xl text-neutral-300 mb-10 leading-relaxed">
-            Restoflow est la solution tout-en-un pour gérer votre restaurant : menu, stock, salle,
-            cuisine, caisse et rapports — en FCFA, en français, sur tous vos appareils.
+            Logiciel de gestion de restaurant et de cuisine tout-en-un : menu, stock, salle,
+            commandes, caisse, livraison et rapports, en FCFA et en français.
           </p>
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-10">
@@ -147,7 +147,7 @@ function Hero() {
 
           {/* Reassurance */}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-neutral-400">
-            {['Sans engagement', 'Activation rapide', 'Support WhatsApp'].map((item) => (
+            {['30 jours gratuits', 'Activation immédiate', '10 000 FCFA / mois ensuite'].map((item) => (
               <span key={item} className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-gold-400/70 flex-shrink-0" />
                 {item}
@@ -428,22 +428,22 @@ const STEPS = [
   {
     num: '01',
     title: 'Créez votre restaurant',
-    description: 'Inscription gratuite en moins de 2 minutes. Aucune carte bancaire requise. Vous entrez en mode préparation.',
+    description: 'Inscription gratuite en moins de 2 minutes. Votre espace est actif immédiatement, sans carte bancaire.',
   },
   {
     num: '02',
-    title: 'Configurez en mode préparation',
-    description: "Ajoutez votre menu, vos tables, vos catégories. Testez librement — aucune donnée n'est définitive.",
+    title: 'Configurez votre activité',
+    description: "Ajoutez votre menu, vos tables, vos stocks et votre équipe. Toutes les fonctions sont disponibles pendant 30 jours.",
   },
   {
     num: '03',
-    title: 'La plateforme active votre restaurant',
-    description: "L'équipe Restoflow valide votre établissement. Vous recevez une confirmation et passez en mode production.",
+    title: 'Gérez vos services',
+    description: "Encaissez, envoyez les commandes en cuisine, suivez les livraisons et consultez vos rapports en temps réel.",
   },
   {
     num: '04',
-    title: 'Invitez votre équipe et lancez !',
-    description: 'Partagez le lien d\'invitation par WhatsApp. Caissiers, serveurs, cuisiniers rejoignent en un clic.',
+    title: 'Renouvelez simplement',
+    description: 'Après les 30 jours gratuits, conservez toutes les fonctions pour 10 000 FCFA par mois en contactant notre équipe.',
   },
 ] as const;
 
@@ -641,7 +641,7 @@ function CtaBanner() {
               Prêt à démarrer ?
             </h2>
             <p className="text-neutral-300 text-lg mb-8 max-w-xl mx-auto">
-              Rejoignez les restaurateurs qui font confiance à Restoflow pour gérer leur activité au quotidien.
+              Essayez toutes les fonctions pendant 30 jours. Ensuite, continuez pour 10 000 FCFA par mois, sans engagement.
             </p>
             <Link
               to="/signup"
@@ -649,10 +649,10 @@ function CtaBanner() {
                          transition shadow-xl shadow-gold-400/25 hover:shadow-gold-400/40 hover:scale-[1.02] active:scale-[0.98]"
             >
               <ChefHat className="w-5 h-5" />
-              Créer mon restaurant — gratuitement
+              Démarrer mes 30 jours gratuits
             </Link>
             <p className="mt-5 text-sm text-neutral-500">
-              Sans engagement · Activation rapide · Support WhatsApp
+              Sans carte bancaire · Activation immédiate · Données conservées
             </p>
           </div>
         </div>
