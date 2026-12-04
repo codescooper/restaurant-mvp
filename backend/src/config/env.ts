@@ -27,4 +27,6 @@ export const env = {
   // qui refusent le mot de passe par défaut en production).
   // URL de base pour fabriquer les liens (utilisée en P2 ; définie ici pour centraliser).
   appBaseUrl: process.env.APP_BASE_URL ?? 'http://localhost:5173',
+  // Proxys de confiance devant l'API (X-Forwarded-For). kvm4 : 2 (Traefik + nginx).
+  trustProxyHops: Number(process.env.TRUST_PROXY_HOPS ?? 1),
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { buildCanonicalUrl, syncCanonicalUrl } from './seo';
 
-const SITE = 'https://restaurant-mvp-tau.vercel.app';
+const SITE = 'https://restoflow.awema.cloud';
 
 describe('buildCanonicalUrl', () => {
   it("garde l'accueil sur la racine", () => {

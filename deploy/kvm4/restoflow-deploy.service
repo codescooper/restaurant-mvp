@@ -1,0 +1,12 @@
+[Unit]
+Description=Déploie le dernier commit de main de Restoflow (à la demande)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/restoflow-update
+TimeoutStartSec=1800
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

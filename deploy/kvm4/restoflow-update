@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Déploie le dernier commit de main sur le kvm4 (lancé à la demande :
+#   sudo systemctl start restoflow-deploy.service
+# Étapes : récupère main → construit les images → sauvegarde la base →
+# démarre (migrations Prisma au démarrage de l'API) → vérifie → revient en
+# arrière sur les images précédentes si la vérification échoue.
+set -Eeuo pipefail
+
+APP_ROOT="${RESTOFLOW_APP_ROOT:-/opt/restoflow}"
+REPOSITORY="$APP_ROOT/repository"
+DEPLOY_ENV="$APP_ROOT/deploy.env"
+STATE_FILE="$APP_ROOT/deployed.sha"
+BACKUP_DIR="$APP_ROOT/backups"
+LOCK_FILE="/run/lock/restoflow-deploy.lock"
+BRANCH="${RESTOFLOW_GIT_BRANCH:-main}"
+PUBLIC_ORIGIN="https://restoflow.awema.cloud"
+KEEP_BACKUPS=14
+
+log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
+fail() { log "ERREUR: $*" >&2; exit 1; }
+
+[[ "$(id -u)" -eq 0 ]] || fail "à exécuter en root (via le service systemd)"
+for f in "$APP_ROOT/db.env" "$APP_ROOT/production.env"; do [[ -f "$f" ]] || fail "fichier privé absent: $f"; done
+[[ -d "$REPOSITORY/.git" ]] || fail "dépôt absent: $REPOSITORY"
+mkdir -p "$(dirname "$LOCK_FILE")" "$BACKUP_DIR"
+exec 9>"$LOCK_FILE"
+flock -n 9 || { log "un déploiement est déjà en cours"; exit 0; }
+
+cd "$REPOSITORY"
+git diff --quiet && git diff --cached --quiet || fail "le dépôt de production contient des modifications locales"
+git fetch --quiet --prune origin "$BRANCH"
+target="$(git rev-parse "origin/$BRANCH")"
+current="$(cat "$STATE_FILE" 2>/dev/null || true)"
+if [[ "$target" == "$current" && "${RESTOFLOW_FORCE:-0}" != 1 ]]; then log "déjà à jour: ${target:0:12}"; exit 0; fi
+git checkout --quiet --detach "$target"
+short="${target:0:12}"
+COMPOSE=(docker compose -p restoflow -f "$REPOSITORY/deploy/kvm4/compose.yaml" --env-file "$DEPLOY_ENV")
+
+log "construction des images ${short}"
+docker build -q -t "restoflow-api:${short}" --label "org.opencontainers.image.revision=$target" backend >/dev/null
+docker build -q -t "restoflow-web:${short}" --label "org.opencontainers.image.revision=$target" frontend >/dev/null
+
+# Sauvegarde avant toute migration (si la base tourne déjà).
+if docker inspect -f '{{.State.Running}}' restoflow-db 2>/dev/null | grep -q true; then
+  backup="$BACKUP_DIR/restoflow-$(date -u +%Y%m%dT%H%M%SZ)-avant-${short}.sql.gz"
+  log "sauvegarde de la base -> $backup"
+  docker exec restoflow-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' | gzip > "$backup.part"
+  mv "$backup.part" "$backup"; chmod 600 "$backup"
+  ls -1t "$BACKUP_DIR"/restoflow-*.sql.gz | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -f
+fi
+
+previous_env="$(cat "$DEPLOY_ENV" 2>/dev/null || true)"
+printf 'RESTOFLOW_API_IMAGE=restoflow-api:%s\nRESTOFLOW_WEB_IMAGE=restoflow-web:%s\n' "$short" "$short" > "$DEPLOY_ENV"
+
+log "démarrage"
+if ! "${COMPOSE[@]}" up -d --wait --wait-timeout 300; then
+  docker logs --tail 80 restoflow-api >&2 || true
+  if [[ -n "$previous_env" ]]; then
+    log "échec : retour aux images précédentes"
+    printf '%s\n' "$previous_env" > "$DEPLOY_ENV"
+    "${COMPOSE[@]}" up -d --wait --wait-timeout 300 || true
+  fi
+  fail "le déploiement ${short} n'est pas sain (les migrations éventuelles restent appliquées ; sauvegarde dans $BACKUP_DIR)"
+fi
+
+log "vérification"
+docker exec restoflow-web wget -q -O - http://127.0.0.1/api/health | grep -q '"ok"' || fail "API injoignable via le site"
+printf '%s\n' "$target" > "$STATE_FILE"
+log "en ligne : ${short} sur ${PUBLIC_ORIGIN}"
+
+# Garder les 3 dernières versions de chaque image.
+for repo in restoflow-api restoflow-web; do
+  docker images "$repo" --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' | sort -r | tail -n +4 | cut -f2 | xargs -r docker rmi >/dev/null 2>&1 || true
+done
