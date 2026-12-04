@@ -10,4 +10,4 @@ Disallow: /salle
 Disallow: /budget
 Disallow: /select-restaurant
 
-Sitemap: https://restaurant-mvp-tau.vercel.app/sitemap.xml
+Sitemap: https://restoflow.awema.cloud/sitemap.xml

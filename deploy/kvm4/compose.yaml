@@ -1,0 +1,87 @@
+# Restoflow sur le kvm4 — https://restoflow.awema.cloud
+# Lancé par /usr/local/sbin/restoflow-update (images construites depuis main).
+# Fichiers privés hors dépôt : /opt/restoflow/{db.env,production.env,deploy.env}.
+name: restoflow
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: restoflow-db
+    restart: unless-stopped
+    env_file:
+      - /opt/restoflow/db.env
+    volumes:
+      - /opt/restoflow/data/postgres:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
+
+  api:
+    image: ${RESTOFLOW_API_IMAGE:?RESTOFLOW_API_IMAGE is required}
+    container_name: restoflow-api
+    restart: unless-stopped
+    env_file:
+      - /opt/restoflow/production.env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 200
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    logging: *logging
+
+  web:
+    image: ${RESTOFLOW_WEB_IMAGE:?RESTOFLOW_WEB_IMAGE is required}
+    container_name: restoflow-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - internal
+      - coolify
+    mem_limit: 128m
+    pids_limit: 100
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.routers.restoflow.rule: Host(`restoflow.awema.cloud`)
+      traefik.http.routers.restoflow.entrypoints: https
+      traefik.http.routers.restoflow.tls: "true"
+      traefik.http.routers.restoflow.tls.certresolver: letsencrypt
+      traefik.http.services.restoflow.loadbalancer.server.port: "80"
+      traefik.http.routers.restoflow-http.rule: Host(`restoflow.awema.cloud`)
+      traefik.http.routers.restoflow-http.entrypoints: http
+      traefik.http.routers.restoflow-http.middlewares: restoflow-https
+      traefik.http.middlewares.restoflow-https.redirectscheme.scheme: https
+      traefik.http.middlewares.restoflow-https.redirectscheme.permanent: "true"
+    logging: *logging
+
+networks:
+  internal:
+    name: restoflow-internal
+  coolify:
+    external: true

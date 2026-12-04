@@ -199,9 +199,9 @@ VITE_APP_NAME=Restaurant Pilote
 
 ## 🚢 Déploiement
 
-Pour la production : héberger PostgreSQL sur un service gratuit (ex. **Neon**), déployer le **backend**
-sur Render/Railway et le **frontend** sur Vercel/Netlify. Renseigner les variables d'environnement
-correspondantes (`DATABASE_URL`, secrets JWT, `CORS_ORIGIN`, `VITE_API_URL`, `VITE_WS_URL`).
+Production auto-hébergée sur le VPS **kvm4** : **https://restoflow.awema.cloud** (Docker : PostgreSQL,
+API, nginx ; HTTPS par Traefik). GitHub sert à versionner ; la mise en production se lance à la demande
+sur le serveur après fusion sur `main`. Procédure complète : [`deploy/kvm4/README.md`](deploy/kvm4/README.md).
 
 ---
 

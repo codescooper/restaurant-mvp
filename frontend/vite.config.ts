@@ -37,7 +37,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // En dev, /sitemap.xml est généré par l'API locale (en prod : réécriture dans vercel.json).
+    // En dev, /sitemap.xml est généré par l'API locale (en prod : relais nginx, voir frontend/nginx.conf).
     proxy: {
       '/sitemap.xml': { target: 'http://localhost:3000', rewrite: () => '/api/public/sitemap.xml' },
     },
